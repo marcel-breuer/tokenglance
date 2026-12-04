@@ -253,6 +253,10 @@ write access to the tap repository. The workflow defaults to
 `marcel-breuer/homebrew-tap`; set the repository variable
 `HOMEBREW_TAP_REPOSITORY` to override it.
 
+The tap's `Casks/tokenglance.rb` is the authoritative cask definition. Releases
+update only its version and SHA-256, preserving tap-side cask metadata. The
+repository copy is not used to publish the tap cask.
+
 Developer ID signing and notarization are optional for local development but
 required before submitting TokenGlance to the official Homebrew Cask tap. To
 produce a Gatekeeper-accepted release in CI, configure these repository secrets:

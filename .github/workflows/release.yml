@@ -125,8 +125,6 @@ jobs:
           TAP_DIR="$(mktemp -d)"
           git clone "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/${HOMEBREW_TAP_REPOSITORY}.git" "$TAP_DIR"
 
-          mkdir -p "$TAP_DIR/Casks"
-          cp Casks/tokenglance.rb "$TAP_DIR/Casks/tokenglance.rb"
           CASK_PATH="$TAP_DIR/Casks/tokenglance.rb" ./scripts/update-cask-sha.sh "$VERSION" "$SHA"
 
           git -C "$TAP_DIR" config user.name "github-actions[bot]"
