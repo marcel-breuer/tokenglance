@@ -7,26 +7,144 @@
 - Added opt-in Gemini CLI token collection through a loopback-only OTLP receiver that persists allowlisted usage metadata only.
 - Added local daily, weekly, and monthly token or estimated-cost budgets with configurable thresholds and pace-aware macOS notifications.
 - Added source-linked public model price presets, separate cache-write rates, and visible checked dates for local cost estimates.
+
+## 0.1.22
+
+### Added
+
+- Configured Claude Code telemetry automatically for live collection.
+
+## 0.1.21
+
+### Notes
+
+- No user-facing changes.
+
+## 0.1.20
+
+### Added
+
+- Configured Claude Code telemetry automatically for live collection.
+
+## 0.1.19
+
+### Added
+
+- Added live Claude Code OTLP telemetry collection with allowlisted usage metadata.
+
+## 0.1.18
+
+### Changed
+
+- Documented the current feature set and privacy behavior.
+
+## 0.1.17
+
+### Added
+
+- Added local usage anomaly detection.
+
+## 0.1.16
+
+### Added
+
+- Added Project Usage aggregation and dashboard presentation with privacy-safe
+  hashed project metadata, event counts, latest activity, token mix, and local
+  cost estimates.
+
+## 0.1.15
+
+### Changed
+
+- Reduced live refresh energy use.
+
+## 0.1.14
+
+### Changed
+
+- Stabilized menu-bar status item identity.
+
+## 0.1.13
+
+### Added
+
+- Added the always-on Usage Strip as the default menu-bar presentation for
+  today's total and recent activity.
+
+## 0.1.12
+
+### Added
+
+- Added general AI metadata import support for project fields from CSV and JSON
+  sources, while continuing to discard readable paths and raw content.
+
+## 0.1.11
+
+### Added
+
+- Added model efficiency analytics, local cost profiles, report archiving,
+  schema drift diagnostics, and refreshed README screenshots.
+
+## 0.1.10
+
+### Added
+
+- Added automatic relaunch when the installed app bundle changes while TokenGlance is running.
+
+## 0.1.9
+
+### Added
+
+- Added Burn Rate and Token Weather indicators for current local usage intensity.
+
+## 0.1.8
+
+### Added
+
+- Added a local weekly Markdown report with trends, peak usage, top models, and cache share.
+
+## 0.1.7
+
+### Added
+
+- Added a selectable tiny menu-bar sparkline for today's token usage.
+
+## 0.1.6
+
+### Changed
+
+- Added a product screenshot and updated the README overview.
+
+## 0.1.5
+
+### Changed
+
+- Simplified the menu-bar status item to show only the token count.
+
+## 0.1.4
+
+### Added
+
+- Added today's token count to the menu-bar status item.
+
+## 0.1.3
+
+### Added
+
+- Added language selection and localized interface labels.
+
+## 0.1.2
+
+### Changed
+
 - Added automatic live refresh so exact local token metadata is imported without pressing refresh manually.
 - Replaced Gemini CLI detection with Antigravity CLI detection through `agy`.
 - Added a generated macOS app icon.
 - Fixed Codex imports for current `event_msg.payload.info` token-count metadata and archived session files.
 - Started background collection when the menu-bar item appears instead of waiting for the popover to open.
-- Limited release packaging and Homebrew publishing to manual release runs.
 - Preserved Codex model metadata from session records for token-count events.
 - Formatted chart axis labels without scientific notation.
-- Added a selectable tiny menu-bar sparkline for today's token usage.
-- Added a local weekly Markdown report with trends, peak usage, top models, and cache share.
-- Added Burn Rate and Token Weather indicators for current local usage intensity.
-- Added automatic relaunch when the installed app bundle changes while TokenGlance is running.
-- Added model efficiency analytics, local cost profiles, report archiving, schema drift diagnostics, and refreshed README screenshots.
-- Added Project Usage aggregation and dashboard presentation with privacy-safe
-  hashed project metadata, event counts, latest activity, token mix, and local
-  cost estimates.
-- Added general AI metadata import support for project fields from CSV and JSON
-  sources, while continuing to discard readable paths and raw content.
-- Added the always-on Usage Strip as the default menu-bar presentation for
-  today's total and recent activity.
+- Limited release packaging and Homebrew publishing to manual release runs.
 
 ## 0.1.1
 
