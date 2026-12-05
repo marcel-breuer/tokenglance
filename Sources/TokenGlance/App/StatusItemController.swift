@@ -4,11 +4,12 @@ import SwiftUI
 import TokenGlanceCore
 
 @MainActor
-final class StatusItemController: NSObject, ObservableObject {
+final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate {
   private let dependencies: AppDependencies
   private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   private let popover = NSPopover()
   private var cancellables: Set<AnyCancellable> = []
+  private var popoverWindowObserver: NSObjectProtocol?
 
   init(dependencies: AppDependencies) {
     self.dependencies = dependencies
@@ -21,6 +22,7 @@ final class StatusItemController: NSObject, ObservableObject {
 
   private func configurePopover() {
     popover.behavior = .transient
+    popover.delegate = self
     popover.contentSize = NSSize(width: 460, height: 640)
     popover.contentViewController = NSHostingController(
       rootView: DashboardView()
@@ -71,6 +73,7 @@ final class StatusItemController: NSObject, ObservableObject {
     let totalTokens = summary?.totals.calculatedTotal ?? 0
     let pulseTooltip = strings.menuBarAnalyticsTooltip(
       totalTokens: totalTokens,
+      period: dependencies.settings.defaultReportingPeriod,
       pulse: dependencies.usagePulse,
       summary: summary
     )
@@ -100,12 +103,16 @@ final class StatusItemController: NSObject, ObservableObject {
       let tokens = summary?.totals.calculatedTotal ?? 0
       let text = label(tokens)
       labels.append(text)
-      accessibility.append(strings.totalTokensTodayAccessibility(tokens))
+      accessibility.append(
+        strings.totalTokensAccessibility(
+          tokens, period: dependencies.settings.defaultReportingPeriod))
     }
     if dependencies.settings.showMenuBarCosts {
       let text = strings.costEstimateText(dependencies.menuBarCostEstimate)
       labels.append(text)
-      accessibility.append(strings.estimatedCostAccessibility(text))
+      accessibility.append(
+        strings.estimatedCostAccessibility(
+          text, period: dependencies.settings.defaultReportingPeriod))
     }
     return (
       labels.joined(separator: " · "),
@@ -135,8 +142,26 @@ final class StatusItemController: NSObject, ObservableObject {
     } else {
       dependencies.start()
       popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-      popover.contentViewController?.view.window?.makeKey()
+      if let window = popover.contentViewController?.view.window {
+        popoverWindowObserver = NotificationCenter.default.addObserver(
+          forName: NSWindow.didResignKeyNotification,
+          object: window,
+          queue: .main
+        ) { [weak self] _ in
+          Task { @MainActor [weak self] in
+            guard let self, self.popover.isShown else { return }
+            self.popover.performClose(nil)
+          }
+        }
+        window.makeKey()
+      }
     }
+  }
+
+  func popoverDidClose(_ notification: Notification) {
+    guard let popoverWindowObserver else { return }
+    NotificationCenter.default.removeObserver(popoverWindowObserver)
+    self.popoverWindowObserver = nil
   }
 
   private func showContextMenu(from button: NSStatusBarButton) {
