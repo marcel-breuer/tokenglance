@@ -246,10 +246,12 @@ Artifacts:
 - `dist/TokenGlance-0.1.1-arm64.zip`
 - `dist/TokenGlance-0.1.1-arm64.zip.sha256`
 
-The GitHub release workflow is started manually from the Actions tab with the
-semantic version as its input. It builds and publishes the release, then updates
-the Homebrew cask. Configure `HOMEBREW_TAP_TOKEN` as a repository secret with
-write access to the tap repository. The workflow defaults to
+The GitHub release workflow automatically publishes a patch release when app
+sources or release packaging change on `main`. It increments the latest `vX.Y.Z`
+tag, builds and publishes the release, then updates the Homebrew cask. It can
+also be started manually from the Actions tab with an explicit semantic version.
+Configure `HOMEBREW_TAP_TOKEN` as a repository secret with write access to the
+tap repository. The workflow defaults to
 `marcel-breuer/homebrew-tap`; set the repository variable
 `HOMEBREW_TAP_REPOSITORY` to override it.
 
