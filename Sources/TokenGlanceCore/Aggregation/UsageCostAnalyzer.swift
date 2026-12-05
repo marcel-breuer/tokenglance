@@ -87,11 +87,15 @@ public struct UsageCostAnalyzer: Sendable {
     case .openAI, .google: max(input - cached, 0)
     case .anthropic: input
     }
-    let amount = Double(uncachedInput) / 1_000_000 * profile.inputCostPerMillion
-      + Double(max(tokens.outputTokens ?? 0, 0)) / 1_000_000 * profile.outputCostPerMillion
-      + Double(cached) / 1_000_000 * profile.cachedInputCostPerMillion
-      + Double(max(tokens.cacheCreationTokens ?? 0, 0)) / 1_000_000
-        * (profile.cacheCreationCostPerMillion ?? profile.cachedInputCostPerMillion)
+    let inputCost = Double(uncachedInput) / 1_000_000 * profile.inputCostPerMillion
+    let outputCost =
+      Double(max(tokens.outputTokens ?? 0, 0)) / 1_000_000 * profile.outputCostPerMillion
+    let cachedCost = Double(cached) / 1_000_000 * profile.cachedInputCostPerMillion
+    let cacheCreationRate =
+      profile.cacheCreationCostPerMillion ?? profile.cachedInputCostPerMillion
+    let cacheCreationCost =
+      Double(max(tokens.cacheCreationTokens ?? 0, 0)) / 1_000_000 * cacheCreationRate
+    let amount = inputCost + outputCost + cachedCost + cacheCreationCost
     return (profile.currencyCode, amount)
   }
 }
