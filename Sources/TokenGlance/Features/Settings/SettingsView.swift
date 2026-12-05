@@ -208,6 +208,9 @@ struct SettingsView: View {
     .glassBackdrop()
     .padding(16)
     .frame(minWidth: 360, idealWidth: 440, maxWidth: .infinity)
+    .onChange(of: dependencies.settings.defaultReportingPeriod) { _, period in
+      dependencies.selectedPeriod = period
+    }
     .onChange(of: dependencies.settings) { _, _ in dependencies.saveSettings() }
   }
 

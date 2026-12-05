@@ -51,6 +51,8 @@ final class AppDependencies: ObservableObject {
   private var hasStarted = false
   private var liveRefreshTask: Task<Void, Never>?
   private var modelPriceRefreshTask: Task<Void, Never>?
+  private var menuBarPeriod: ReportingPeriod?
+  private var menuBarCostProfiles: [ModelCostProfile] = []
 
   private enum RefreshMode {
     case full
@@ -242,23 +244,26 @@ final class AppDependencies: ObservableObject {
   }
 
   func loadMenuBarSummary() async {
-    let interval = aggregator.interval(for: .today)
+    let period = settings.defaultReportingPeriod
+    let interval = aggregator.interval(for: period)
     do {
-      let todayEvents = try await database.fetchEvents(from: interval.start, to: interval.end)
+      let periodEvents = try await database.fetchEvents(from: interval.start, to: interval.end)
       let aggregator = self.aggregator
       let usageCostAnalyzer = self.usageCostAnalyzer
       let pulseAnalyzer = self.pulseAnalyzer
       let profiles = settings.modelCostProfiles
       let (summary, costEstimate, pulse) = await Task.detached(priority: .userInitiated) {
         (
-          aggregator.summarize(events: todayEvents, period: .today),
-          usageCostAnalyzer.analyze(events: todayEvents, costProfiles: profiles),
-          pulseAnalyzer.analyze(events: todayEvents)
+          aggregator.summarize(events: periodEvents, period: period),
+          usageCostAnalyzer.analyze(events: periodEvents, costProfiles: profiles),
+          pulseAnalyzer.analyze(events: periodEvents)
         )
       }.value
       menuBarSummary = summary
       menuBarCostEstimate = costEstimate
       usagePulse = pulse
+      menuBarPeriod = period
+      menuBarCostProfiles = profiles
     } catch {
       diagnosticsText = Redactor().redact(error.localizedDescription)
     }
@@ -275,6 +280,11 @@ final class AppDependencies: ObservableObject {
     configureLiveRefresh()
     Task {
       try? await settingsStore.save(settings)
+      if menuBarPeriod != settings.defaultReportingPeriod
+        || menuBarCostProfiles != settings.modelCostProfiles
+      {
+        await loadMenuBarSummary()
+      }
       if settings.enabledCollectors.contains(.geminiCLI) {
         if !(await geminiTelemetryReceiver.isRunning) {
           _ = try? await geminiTelemetryReceiver.start()

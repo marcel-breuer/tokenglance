@@ -126,7 +126,7 @@ struct AppStrings {
     guard !estimate.amountsByCurrency.isEmpty else { return noPrice }
     let amounts = estimate.amountsByCurrency.keys.sorted().compactMap { currency in
       estimate.amountsByCurrency[currency].map {
-        $0.formatted(.currency(code: currency).precision(.fractionLength(2...6)))
+        $0.formatted(.currency(code: currency).precision(.fractionLength(2)))
       }
     }
     let total = amounts.joined(separator: " · ")
@@ -211,6 +211,12 @@ struct AppStrings {
     return pick(de: "Zuletzt aktualisiert \(time)", en: "Last refresh \(time)")
   }
 
+  func totalTokensAccessibility(_ tokens: Int, period: ReportingPeriod) -> String {
+    pick(
+      de: "\(tokens.formatted()) Tokens · \(period.localizedName(using: self))",
+      en: "\(tokens.formatted()) tokens · \(period.localizedName(using: self))")
+  }
+
   func totalTokensTodayAccessibility(_ tokens: Int) -> String {
     pick(
       de: "\(tokens.formatted()) Tokens heute insgesamt",
@@ -235,8 +241,10 @@ struct AppStrings {
     pick(de: "\(label) Ausgabe-Tokens heute", en: "\(label) output tokens today")
   }
 
-  func estimatedCostAccessibility(_ label: String) -> String {
-    pick(de: "Geschätzte Kosten heute: \(label)", en: "Estimated cost today: \(label)")
+  func estimatedCostAccessibility(_ label: String, period: ReportingPeriod) -> String {
+    pick(
+      de: "Geschätzte Kosten · \(period.localizedName(using: self)): \(label)",
+      en: "Estimated cost · \(period.localizedName(using: self)): \(label)")
   }
 
   func tokensPerHour(_ label: String) -> String {
@@ -247,21 +255,27 @@ struct AppStrings {
     pick(de: "\(label) Tokens heute prognostiziert", en: "\(label) projected tokens today")
   }
 
-  func menuBarPulseTooltip(totalTokens: Int, pulse: UsagePulse) -> String {
+  func menuBarPulseTooltip(
+    totalTokens: Int, period: ReportingPeriod, pulse: UsagePulse
+  ) -> String {
     let burnRate = compactTokens(pulse.burnRatePerHour)
     let projection = compactTokens(pulse.projectedTokensToday)
     return pick(
       de:
-        "\(totalTokens.formatted()) Tokens heute\nWetter: \(pulse.weather.localizedName(using: self))\nBurn Rate: \(burnRate) Tokens/h\nPrognose: \(projection)",
+        "\(totalTokens.formatted()) Tokens · \(period.localizedName(using: self))"
+        + "\nWetter: \(pulse.weather.localizedName(using: self))"
+        + "\nBurn Rate: \(burnRate) Tokens/h\nPrognose: \(projection)",
       en:
-        "\(totalTokens.formatted()) total tokens today\nWeather: \(pulse.weather.localizedName(using: self))\nBurn rate: \(burnRate) tokens/h\nProjection: \(projection)"
+        "\(totalTokens.formatted()) tokens · \(period.localizedName(using: self))"
+        + "\nWeather: \(pulse.weather.localizedName(using: self))"
+        + "\nBurn rate: \(burnRate) tokens/h\nProjection: \(projection)"
     )
   }
 
-  func menuBarAnalyticsTooltip(totalTokens: Int, pulse: UsagePulse, summary: UsageSummary?)
-    -> String
-  {
-    let base = menuBarPulseTooltip(totalTokens: totalTokens, pulse: pulse)
+  func menuBarAnalyticsTooltip(
+    totalTokens: Int, period: ReportingPeriod, pulse: UsagePulse, summary: UsageSummary?
+  ) -> String {
+    let base = menuBarPulseTooltip(totalTokens: totalTokens, period: period, pulse: pulse)
     let peak = peakHourText(summary)
     let topModel = topModelText(summary)
     let cache = cacheShareText(summary?.totals)

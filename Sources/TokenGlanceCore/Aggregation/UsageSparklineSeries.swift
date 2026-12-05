@@ -3,7 +3,7 @@ import Foundation
 public struct UsageSparklineSeries: Equatable, Sendable {
   public let values: [Int]
 
-  public init(summary: UsageSummary?, maxPoints: Int = 18) {
+  public init(summary: UsageSummary?, maxPoints: Int = 30) {
     let buckets = Array((summary?.buckets ?? []).suffix(max(maxPoints, 0)))
     self.values = buckets.map { max($0.tokens.calculatedTotal, 0) }
   }

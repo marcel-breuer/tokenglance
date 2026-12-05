@@ -50,6 +50,23 @@ struct AggregationPersistenceTests {
     #expect(series.isRenderable)
   }
 
+  @Test("Default sparkline keeps all daily buckets in the 30 day period")
+  func sparklineKeepsThirtyDailyBuckets() {
+    let now = DateCoding.parseISO8601("2026-06-28T10:00:00Z")!
+    let events = (0..<30).map { day in
+      event(
+        id: "\(day)", timestamp: now.addingTimeInterval(Double(day - 29) * 86_400),
+        tool: .codexCLI, model: "gpt-5", total: 1)
+    }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+    let summary = UsageAggregator(calendar: calendar).summarize(
+      events: events, period: .last30Days, now: now)
+
+    #expect(summary.buckets.count == 30)
+    #expect(UsageSparklineSeries(summary: summary).values.count == 30)
+  }
+
   @Test("SQLite persistence deduplicates event IDs")
   func persistenceDeduplicates() async throws {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
