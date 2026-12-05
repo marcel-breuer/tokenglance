@@ -101,9 +101,11 @@ struct DashboardView: View {
     case .overview:
       overview
     case .settings:
-      SettingsView()
-        .environmentObject(dependencies)
-        .padding(14)
+      ScrollView {
+        SettingsView()
+          .environmentObject(dependencies)
+          .padding(14)
+      }
     case .diagnostics:
       diagnostics
     }
