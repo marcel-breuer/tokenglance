@@ -11,9 +11,21 @@ weekly reports, and collector health.
 TokenGlance does not read prompts, responses, source code, shell history,
 browser data, credentials, cookies, or private provider APIs.
 
-| Light | Dark |
-| ----- | ---- |
-| ![TokenGlance light dashboard showing token weather, usage chart, model efficiency, schema drift status, and weekly report archive](docs/assets/token-glance-light.png) | ![TokenGlance dark dashboard showing token weather, usage chart, model efficiency, schema drift status, and weekly report archive](docs/assets/token-glance-dark.png) |
+## Screenshots
+
+These product previews are rendered from deterministic synthetic usage data only.
+
+### Light dashboard
+
+![TokenGlance dashboard in light mode with synthetic token usage, estimated cost, usage chart, and model efficiency](docs/assets/token-glance-light.png)
+
+### Dark dashboard
+
+![TokenGlance dashboard in dark mode with synthetic token usage, estimated cost, usage chart, and model efficiency](docs/assets/token-glance-dark.png)
+
+### Menu bar
+
+![TokenGlance menu bar showing today's synthetic estimated cost and the usage popover](docs/assets/token-glance-menu-bar.png)
 
 ## Highlights
 
