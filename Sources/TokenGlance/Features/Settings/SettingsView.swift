@@ -82,31 +82,18 @@ struct SettingsView: View {
               strings.modelPattern,
               text: pricePatternBinding(at: index)
             )
-            Grid(horizontalSpacing: 8, verticalSpacing: 6) {
-              GridRow {
-                TextField(
-                  strings.inputCost,
-                  value: priceBinding(at: index, keyPath: \.inputCostPerMillion),
-                  format: .number.precision(.fractionLength(0...4))
-                )
-                TextField(
-                  strings.outputCost,
-                  value: priceBinding(at: index, keyPath: \.outputCostPerMillion),
-                  format: .number.precision(.fractionLength(0...4))
-                )
-              }
-              GridRow {
-                TextField(
-                  strings.cachedCost,
-                  value: priceBinding(at: index, keyPath: \.cachedInputCostPerMillion),
-                  format: .number.precision(.fractionLength(0...4))
-                )
-                TextField(
-                  strings.cacheWriteCost,
-                  value: cacheCreationBinding(at: index),
-                  format: .number.precision(.fractionLength(0...4))
-                )
-              }
+            .textFieldStyle(.roundedBorder)
+            VStack(spacing: 6) {
+              priceField(
+                strings.inputCost,
+                value: priceBinding(at: index, keyPath: \.inputCostPerMillion))
+              priceField(
+                strings.outputCost,
+                value: priceBinding(at: index, keyPath: \.outputCostPerMillion))
+              priceField(
+                strings.cachedCost,
+                value: priceBinding(at: index, keyPath: \.cachedInputCostPerMillion))
+              priceField(strings.cacheWriteCost, value: cacheCreationBinding(at: index))
             }
             HStack {
               Button {
@@ -221,8 +208,20 @@ struct SettingsView: View {
     .scrollContentBackground(.hidden)
     .glassBackdrop()
     .padding(16)
-    .frame(width: 440)
+    .frame(minWidth: 360, idealWidth: 440, maxWidth: .infinity)
     .onChange(of: dependencies.settings) { _, _ in dependencies.saveSettings() }
+  }
+
+  private func priceField(_ label: String, value: Binding<Double>) -> some View {
+    HStack(spacing: 8) {
+      Text(label)
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .frame(minWidth: 120, alignment: .leading)
+      TextField("", value: value, format: .number.precision(.fractionLength(0...4)))
+        .textFieldStyle(.roundedBorder)
+        .frame(maxWidth: .infinity)
+    }
   }
 
   private func budgetThresholdBinding(index: Int, threshold: Int) -> Binding<Bool> {
