@@ -21,7 +21,11 @@ public struct ModelEfficiencyAnalyzer: Sendable {
     self.aggregator = aggregator
   }
 
-  public func analyze(events: [UsageEvent], costProfiles: [ModelCostProfile])
+  public func analyze(
+    events: [UsageEvent],
+    costProfiles: [ModelCostProfile],
+    costEstimatesByModel: [String: UsageCostEstimate]? = nil
+  )
     -> [ModelEfficiencyRow]
   {
     Dictionary(grouping: events) { $0.model ?? "Unknown model" }
@@ -31,7 +35,8 @@ public struct ModelEfficiencyAnalyzer: Sendable {
         let output = tokens.outputTokens ?? 0
         let inputOutputRatio = output > 0 ? Double(tokens.inputTokens ?? 0) / Double(output) : nil
         let cacheTokens = (tokens.cachedInputTokens ?? 0) + (tokens.cacheCreationTokens ?? 0)
-        let cost = costAnalyzer.analyze(events: events, costProfiles: costProfiles)
+        let cost = costEstimatesByModel?[model]
+          ?? costAnalyzer.analyze(events: events, costProfiles: costProfiles)
         let currency = cost.amountsByCurrency.count == 1 ? cost.amountsByCurrency.first : nil
         return ModelEfficiencyRow(
           model: model,
