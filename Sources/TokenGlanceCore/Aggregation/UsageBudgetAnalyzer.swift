@@ -60,6 +60,7 @@ public struct UsageBudgetAlert: Equatable, Identifiable, Sendable {
 
 public struct UsageBudgetAnalyzer: Sendable {
   private let calendar: Calendar
+  private let costAnalyzer = UsageCostAnalyzer()
 
   public init(calendar: Calendar = .current) {
     self.calendar = calendar
@@ -89,8 +90,12 @@ public struct UsageBudgetAnalyzer: Sendable {
     case .tokens:
       amount = Double(currentEvents.reduce(0) { $0 + max(0, $1.tokens.calculatedTotal) })
     case .estimatedCost:
-      guard let estimate = estimatedCost(for: currentEvents, profiles: costProfiles) else { return [] }
-      amount = estimate
+      let estimate = costAnalyzer.analyze(events: currentEvents, costProfiles: costProfiles)
+      guard estimate.unpricedEventCount == 0,
+        estimate.amountsByCurrency.count == 1,
+        let usdAmount = estimate.amountsByCurrency["USD"]
+      else { return [] }
+      amount = usdAmount
     }
     let elapsed = max(0, min(1, now.timeIntervalSince(start) / max(1, end.timeIntervalSince(start))))
     let projected = elapsed > 0 ? amount / elapsed : amount
@@ -118,23 +123,6 @@ public struct UsageBudgetAnalyzer: Sendable {
     }
   }
 
-  private func estimatedCost(for events: [UsageEvent], profiles: [ModelCostProfile]) -> Double? {
-    guard !events.isEmpty else { return nil }
-    var total = 0.0
-    for event in events {
-      guard let model = event.model,
-        let profile = profiles.first(where: { $0.matches(model: model) })
-      else { return nil }
-      let tokens = event.tokens
-      total += Double(tokens.inputTokens ?? 0) / 1_000_000 * profile.inputCostPerMillion
-      total += Double(tokens.outputTokens ?? 0) / 1_000_000 * profile.outputCostPerMillion
-      total += Double(tokens.cachedInputTokens ?? 0) / 1_000_000
-        * profile.cachedInputCostPerMillion
-      total += Double(tokens.cacheCreationTokens ?? 0) / 1_000_000
-        * (profile.cacheCreationCostPerMillion ?? profile.cachedInputCostPerMillion)
-    }
-    return total
-  }
 }
 
 private extension UsageBudgetPeriod {

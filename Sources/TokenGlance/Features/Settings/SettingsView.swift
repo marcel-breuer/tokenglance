@@ -66,6 +66,16 @@ struct SettingsView: View {
         Text(strings.pricePresetNote)
           .font(.caption)
           .foregroundStyle(.secondary)
+        Button {
+          Task { await dependencies.refreshModelPrices() }
+        } label: {
+          Label(
+            dependencies.isRefreshingModelPrices
+              ? strings.refreshingPrices : strings.refreshPrices,
+            systemImage: dependencies.isRefreshingModelPrices
+              ? "arrow.triangle.2.circlepath" : "arrow.clockwise")
+        }
+        .disabled(dependencies.isRefreshingModelPrices)
         ForEach(dependencies.settings.modelCostProfiles.indices, id: \.self) { index in
           VStack(alignment: .leading, spacing: 6) {
             TextField(
@@ -126,12 +136,6 @@ struct SettingsView: View {
           )
         } label: {
           Label(strings.addCostProfile, systemImage: "plus")
-        }
-        Button {
-          dependencies.settings.modelCostProfiles = ModelCostCatalog.updating(
-            dependencies.settings.modelCostProfiles)
-        } label: {
-          Label(strings.addPricePresets, systemImage: "tag")
         }
       }
       Section(strings.usageBudgets) {

@@ -200,6 +200,14 @@ struct DashboardView: View {
         MetricRow(label: strings.output, value: totals.outputTokens, color: .green)
         MetricRow(label: strings.cached, value: totals.cachedInputTokens, color: .purple)
         MetricRow(label: strings.reasoning, value: totals.reasoningTokens, color: .orange)
+        HStack(spacing: 8) {
+          Text(strings.estimatedCost)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+          Spacer()
+          Text(strings.costEstimateText(dependencies.usageCostEstimate))
+            .font(.caption.monospacedDigit().weight(.medium))
+        }
       }
     }
     .dashboardCard()
@@ -564,10 +572,10 @@ private struct ModelEfficiencyRowView: View {
   private var detailText: String {
     let cache = row.cacheShare.formatted(.percent.precision(.fractionLength(0...1)))
     let reasoning = row.reasoningShare.formatted(.percent.precision(.fractionLength(0...1)))
-    let cost =
-      row.estimatedCost.map {
-        $0.formatted(.currency(code: "USD").precision(.fractionLength(2...4)))
-      } ?? "n/a"
+    let cost = row.estimatedCost.map {
+      $0.formatted(
+        .currency(code: row.currencyCode ?? "USD").precision(.fractionLength(2...6)))
+    } ?? strings.noPrice
     return "cache \(cache) · reasoning \(reasoning) · \(cost)"
   }
 }
@@ -589,8 +597,8 @@ private struct ProjectUsageRowView: View {
       VStack(alignment: .trailing, spacing: 2) {
         Text(TokenNumberFormat.compact(row.tokens.calculatedTotal))
           .font(.caption.monospacedDigit().weight(.semibold))
-        if let cost = row.estimatedCost {
-          Text(cost.formatted(.currency(code: "USD").precision(.fractionLength(2...4))))
+        if let cost = row.estimatedCost, let currencyCode = row.currencyCode {
+          Text(cost.formatted(.currency(code: currencyCode).precision(.fractionLength(2...6))))
             .font(.caption2)
             .foregroundStyle(.secondary)
         }

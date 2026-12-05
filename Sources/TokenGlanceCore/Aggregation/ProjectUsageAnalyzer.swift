@@ -6,12 +6,14 @@ public struct ProjectUsageRow: Equatable, Identifiable, Sendable {
   public let tokens: TokenBreakdown
   public let lastUsed: Date
   public let estimatedCost: Double?
+  public let currencyCode: String?
 
   public var id: String { projectIdentifierHash }
 }
 
 public struct ProjectUsageAnalyzer: Sendable {
   private let aggregator: UsageAggregator
+  private let costAnalyzer = UsageCostAnalyzer()
 
   public init(aggregator: UsageAggregator = UsageAggregator()) {
     self.aggregator = aggregator
@@ -32,12 +34,15 @@ public struct ProjectUsageAnalyzer: Sendable {
 
     return groups.map { hash, projectEvents in
       let tokens = aggregator.combine(projectEvents.map(\.tokens))
+      let costs = costAnalyzer.analyze(events: projectEvents, costProfiles: costProfiles)
+      let currency = costs.amountsByCurrency.count == 1 ? costs.amountsByCurrency.first : nil
       return ProjectUsageRow(
         projectIdentifierHash: hash,
         eventCount: projectEvents.count,
         tokens: tokens,
         lastUsed: projectEvents.map(\.timestamp).max() ?? .distantPast,
-        estimatedCost: estimatedCost(for: projectEvents, costProfiles: costProfiles))
+        estimatedCost: currency?.value,
+        currencyCode: currency?.key)
     }
     .sorted { first, second in
       if first.tokens.calculatedTotal == second.tokens.calculatedTotal {
@@ -47,22 +52,4 @@ public struct ProjectUsageAnalyzer: Sendable {
     }
   }
 
-  private func estimatedCost(
-    for events: [UsageEvent], costProfiles: [ModelCostProfile]
-  ) -> Double? {
-    let costs = events.compactMap { event -> Double? in
-      guard let model = event.model,
-        let profile = costProfiles.first(where: { $0.matches(model: model) })
-      else { return nil }
-      let tokens = event.tokens
-      let inputCost = Double(tokens.inputTokens ?? 0) / 1_000_000 * profile.inputCostPerMillion
-      let outputCost = Double(tokens.outputTokens ?? 0) / 1_000_000 * profile.outputCostPerMillion
-      let cachedCost =
-        Double(
-          (tokens.cachedInputTokens ?? 0) + (tokens.cacheCreationTokens ?? 0)
-        ) / 1_000_000 * profile.cachedInputCostPerMillion
-      return inputCost + outputCost + cachedCost
-    }
-    return costs.isEmpty ? nil : costs.reduce(0, +)
-  }
 }

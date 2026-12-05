@@ -27,7 +27,8 @@ struct ModelEfficiencyTests {
     #expect(rows[0].averageTokensPerEvent == 3_000)
     #expect(rows[0].cacheShare == 500.0 / 6_000.0)
     #expect(rows[0].reasoningShare == 500.0 / 6_000.0)
-    #expect(rows[0].estimatedCost == 0.03425)
+    #expect(rows[0].estimatedCost == 0.03125)
+    #expect(rows[0].currencyCode == "USD")
     #expect(rows[1].estimatedCost == nil)
   }
 

@@ -30,6 +30,7 @@ public enum MenuBarMetric: String, CaseIterable, Codable, Sendable {
   case lastHour
   case inputToday
   case outputToday
+  case estimatedCostToday
   case iconOnly
 
   public var displayName: String {
@@ -40,12 +41,13 @@ public enum MenuBarMetric: String, CaseIterable, Codable, Sendable {
     case .lastHour: "Last Hour"
     case .inputToday: "Input Tokens Today"
     case .outputToday: "Output Tokens Today"
+    case .estimatedCostToday: "Estimated Cost Today"
     case .iconOnly: "Icon Only"
     }
   }
 
   public static var selectableCases: [MenuBarMetric] {
-    [.usageStrip, .totalToday, .sparklineToday]
+    [.usageStrip, .totalToday, .sparklineToday, .estimatedCostToday]
   }
 }
 
@@ -136,9 +138,25 @@ public struct ModelCostProfile: Codable, Equatable, Identifiable, Sendable {
   }
 
   public func matches(model: String) -> Bool {
-    let pattern = modelPattern.trimmingCharacters(in: .whitespacesAndNewlines)
+    let pattern = Self.normalizedModelIdentifier(modelPattern)
     guard !pattern.isEmpty else { return false }
-    return model.localizedCaseInsensitiveContains(pattern)
+    return Self.normalizedModelIdentifier(model).contains(pattern)
+  }
+
+  public static func bestMatch(model: String, in profiles: [ModelCostProfile]) -> ModelCostProfile? {
+    profiles
+      .filter { $0.matches(model: model) }
+      .max {
+        Self.normalizedModelIdentifier($0.modelPattern).count
+          < Self.normalizedModelIdentifier($1.modelPattern).count
+      }
+  }
+
+  fileprivate static func normalizedModelIdentifier(_ value: String) -> String {
+    value.trimmingCharacters(in: .whitespacesAndNewlines)
+      .lowercased()
+      .replacingOccurrences(of: ".", with: "-")
+      .replacingOccurrences(of: " ", with: "-")
   }
 }
 
@@ -179,10 +197,30 @@ public enum ModelCostCatalog {
       if let index = result.firstIndex(where: {
         $0.modelPattern.caseInsensitiveCompare(preset.modelPattern) == .orderedSame
       }) {
-        guard result[index].isPreset, !result[index].hasUserOverride else { continue }
+        guard result[index].isPreset, !result[index].hasUserOverride,
+          (result[index].checkedOn ?? "") <= (preset.checkedOn ?? "")
+        else { continue }
         result[index] = preset
       } else {
         result.append(preset)
+      }
+    }
+    return result
+  }
+
+  public static func merging(_ downloaded: [ModelCostProfile], into profiles: [ModelCostProfile])
+    -> [ModelCostProfile]
+  {
+    var result = profiles
+    for profile in downloaded {
+      if let index = result.firstIndex(where: {
+        ModelCostProfile.normalizedModelIdentifier($0.modelPattern)
+          == ModelCostProfile.normalizedModelIdentifier(profile.modelPattern)
+      }) {
+        guard result[index].isPreset, !result[index].hasUserOverride else { continue }
+        result[index] = profile
+      } else {
+        result.append(profile)
       }
     }
     return result
