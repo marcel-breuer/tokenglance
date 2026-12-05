@@ -90,21 +90,42 @@ struct AppStrings {
   var costProfiles: String { pick(de: "Kostenprofile", en: "Cost Profiles") }
   var addCostProfile: String { pick(de: "Kostenprofil hinzufügen", en: "Add cost profile") }
   var modelPattern: String { pick(de: "Modellmuster", en: "Model pattern") }
-  var inputCost: String { pick(de: "Input $/M", en: "Input $/M") }
-  var outputCost: String { pick(de: "Output $/M", en: "Output $/M") }
-  var cachedCost: String { pick(de: "Cache $/M", en: "Cache $/M") }
-  var cacheWriteCost: String { pick(de: "Cache-Schreiben $/M", en: "Cache write $/M") }
-  var addPricePresets: String { pick(de: "Preisvorgaben aktualisieren", en: "Update price presets") }
+  var inputCost: String { pick(de: "Input / Mio.", en: "Input / 1M") }
+  var outputCost: String { pick(de: "Output / Mio.", en: "Output / 1M") }
+  var cachedCost: String { pick(de: "Cache / Mio.", en: "Cache / 1M") }
+  var cacheWriteCost: String { pick(de: "Cache-Schreiben / Mio.", en: "Cache write / 1M") }
+  var refreshPrices: String {
+    pick(de: "Preise online aktualisieren", en: "Refresh prices online")
+  }
+  var refreshingPrices: String {
+    pick(de: "Preise werden aktualisiert", en: "Refreshing prices")
+  }
+  var estimatedCost: String { pick(de: "Geschätzte Kosten", en: "Estimated cost") }
+  var noPrice: String { pick(de: "n. v.", en: "n/a") }
+  var knownPricesOnly: String { pick(de: "nur bekannte Preise", en: "known prices only") }
   var pricePresetNote: String {
     pick(
-      de: "Öffentliche API-Preise (USD je 1 Mio. Tokens), geprüft am 24.10.2026. Schätzwerte, keine Rechnungsbeträge.",
-      en: "Public API prices (USD per 1M tokens), checked 2026-10-24. Estimates, not billed amounts.")
+      de:
+        "Offizielle API-Preise werden beim Start aktualisiert. Beträge bleiben in der Währung der Quelle; Schätzungen, keine Rechnungsbeträge.",
+      en:
+        "Official API prices refresh at launch. Amounts use the source currency; estimates, not billed amounts."
+    )
   }
   func priceSourceLabel(_ date: String) -> String {
     pick(de: "Quelle · geprüft am \(date)", en: "Source · checked \(date)")
   }
   func overriddenPriceSourceLabel(_ date: String) -> String {
     pick(de: "Lokale Preisänderung · Quelle geprüft am \(date)", en: "Local price override · source checked \(date)")
+  }
+  func costEstimateText(_ estimate: UsageCostEstimate) -> String {
+    guard !estimate.amountsByCurrency.isEmpty else { return noPrice }
+    let amounts = estimate.amountsByCurrency.keys.sorted().compactMap { currency in
+      estimate.amountsByCurrency[currency].map {
+        $0.formatted(.currency(code: currency).precision(.fractionLength(2...6)))
+      }
+    }
+    let total = amounts.joined(separator: " · ")
+    return estimate.unpricedEventCount == 0 ? total : "~\(total) · \(knownPricesOnly)"
   }
   var usageBudgets: String { pick(de: "Nutzungsbudgets", en: "Usage Budgets") }
   var budgetAlerts: String { pick(de: "Budgetmitteilungen", en: "Budget notifications") }
@@ -207,6 +228,10 @@ struct AppStrings {
 
   func outputTodayAccessibility(_ label: String) -> String {
     pick(de: "\(label) Ausgabe-Tokens heute", en: "\(label) output tokens today")
+  }
+
+  func estimatedCostAccessibility(_ label: String) -> String {
+    pick(de: "Geschätzte Kosten heute: \(label)", en: "Estimated cost today: \(label)")
   }
 
   func tokensPerHour(_ label: String) -> String {
@@ -355,6 +380,8 @@ extension MenuBarMetric {
       strings.pick(de: "Eingabe-Tokens heute", en: "Input Tokens Today")
     case .outputToday:
       strings.pick(de: "Ausgabe-Tokens heute", en: "Output Tokens Today")
+    case .estimatedCostToday:
+      strings.pick(de: "Kosten heute (geschätzt)", en: "Estimated Cost Today")
     case .iconOnly:
       strings.pick(de: "Nur Symbol", en: "Icon Only")
     }

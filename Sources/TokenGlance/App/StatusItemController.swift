@@ -55,6 +55,13 @@ final class StatusItemController: NSObject, ObservableObject {
         self?.updateStatusItem()
       }
       .store(in: &cancellables)
+
+    dependencies.$menuBarCostEstimate
+      .receive(on: RunLoop.main)
+      .sink { [weak self] _ in
+        self?.updateStatusItem()
+      }
+      .store(in: &cancellables)
   }
 
   private func updateStatusItem() {
@@ -92,7 +99,7 @@ final class StatusItemController: NSObject, ObservableObject {
       button.image = symbolImage()
       button.imagePosition = .imageOnly
       button.toolTip = tooltip
-    case .totalToday, .lastHour, .inputToday, .outputToday:
+    case .totalToday, .lastHour, .inputToday, .outputToday, .estimatedCostToday:
       let metric = menuBarMetricText(summary: summary, strings: strings)
       statusItem.length = NSStatusItem.variableLength
       button.title = " \(metric.label)"
@@ -123,6 +130,9 @@ final class StatusItemController: NSObject, ObservableObject {
       let tokens = summary?.totals.outputTokens ?? 0
       let text = label(tokens)
       return (text, strings.outputTodayAccessibility(text))
+    case .estimatedCostToday:
+      let text = strings.costEstimateText(dependencies.menuBarCostEstimate)
+      return (text, strings.estimatedCostAccessibility(text))
     case .usageStrip, .totalToday, .sparklineToday, .iconOnly:
       let tokens = summary?.totals.calculatedTotal ?? 0
       return (label(tokens), strings.totalTokensTodayAccessibility(tokens))

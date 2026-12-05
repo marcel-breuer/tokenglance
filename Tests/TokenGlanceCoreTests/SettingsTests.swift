@@ -63,6 +63,7 @@ struct SettingsTests {
   func modernMenuBarModesAreSelectable() {
     #expect(MenuBarMetric.selectableCases.contains(.usageStrip))
     #expect(MenuBarMetric.selectableCases.contains(.sparklineToday))
+    #expect(MenuBarMetric.selectableCases.contains(.estimatedCostToday))
   }
 
   @Test("Language setting decodes from persisted settings")
@@ -110,5 +111,17 @@ struct SettingsTests {
     overridden[1].inputCostPerMillion = 999
     overridden[1].hasUserOverride = true
     #expect(ModelCostCatalog.updating(overridden)[1].inputCostPerMillion == 999)
+  }
+
+  @Test("Bundled price presets do not replace newer downloaded prices")
+  func newerOnlinePricesSurviveFallbackRefresh() {
+    var online = ModelCostCatalog.presets[0]
+    online.inputCostPerMillion = 2
+    online.checkedOn = "2026-12-05"
+
+    let updated = ModelCostCatalog.updating([online])
+
+    #expect(updated[0].inputCostPerMillion == 2)
+    #expect(updated[0].checkedOn == "2026-12-05")
   }
 }

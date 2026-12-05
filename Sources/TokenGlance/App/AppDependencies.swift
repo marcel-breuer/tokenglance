@@ -12,6 +12,7 @@ final class AppDependencies: ObservableObject {
   let projectUsageAnalyzer = ProjectUsageAnalyzer()
   let usageAnomalyAnalyzer = UsageAnomalyAnalyzer()
   let usageBudgetAnalyzer = UsageBudgetAnalyzer()
+  let usageCostAnalyzer = UsageCostAnalyzer()
   let budgetNotificationScheduler = BudgetNotificationScheduler()
   let schemaDriftRadar = SchemaDriftRadar()
   let diagnosticsBuilder = DiagnosticsBuilder()
@@ -30,6 +31,8 @@ final class AppDependencies: ObservableObject {
   @Published var events: [UsageEvent] = []
   @Published var summary: UsageSummary?
   @Published var menuBarSummary: UsageSummary?
+  @Published var usageCostEstimate = UsageCostEstimate()
+  @Published var menuBarCostEstimate = UsageCostEstimate()
   @Published var usagePulse = UsagePulse.empty
   @Published var modelEfficiencyRows: [ModelEfficiencyRow] = []
   @Published var projectUsageRows: [ProjectUsageRow] = []
@@ -41,6 +44,7 @@ final class AppDependencies: ObservableObject {
   @Published var selectedTool: ToolIdentifier?
   @Published var selectedModel: String?
   @Published var isRefreshing = false
+  @Published var isRefreshingModelPrices = false
   @Published var isLiveRefreshRunning = false
   @Published var lastRefresh: Date?
 
@@ -77,6 +81,8 @@ final class AppDependencies: ObservableObject {
     Task {
       do {
         settings = try await settingsStore.load()
+        settings.modelCostProfiles = ModelCostCatalog.updating(settings.modelCostProfiles)
+        try? await settingsStore.save(settings)
         selectedPeriod = settings.defaultReportingPeriod
         try await database.open()
         _ = try? await claudeTelemetryReceiver.start()
@@ -84,6 +90,7 @@ final class AppDependencies: ObservableObject {
           _ = try? await geminiTelemetryReceiver.start()
         }
         await refresh(mode: .full)
+        Task { await refreshModelPrices() }
         configureLiveRefresh()
         updateRelaunchMonitor.start()
       } catch {
@@ -94,6 +101,17 @@ final class AppDependencies: ObservableObject {
 
   func refresh() async {
     await refresh(mode: .full)
+  }
+
+  func refreshModelPrices() async {
+    guard !isRefreshingModelPrices else { return }
+    isRefreshingModelPrices = true
+    defer { isRefreshingModelPrices = false }
+    settings.modelCostProfiles = await ModelCostPricing.refresh(
+      profiles: settings.modelCostProfiles)
+    try? await settingsStore.save(settings)
+    await loadMenuBarSummary()
+    await loadSummary(animated: false)
   }
 
   private func refresh(mode: RefreshMode) async {
@@ -150,8 +168,12 @@ final class AppDependencies: ObservableObject {
         period: selectedPeriod,
         toolFilter: selectedTool,
         modelFilter: selectedModel)
+      let filteredEvents = events.filter { event in
+        (selectedTool.map { event.tool == $0 } ?? true)
+          && (selectedModel.map { event.model == $0 } ?? true)
+      }
       let efficiencyRows = modelEfficiencyAnalyzer.analyze(
-        events: events,
+        events: filteredEvents,
         costProfiles: settings.modelCostProfiles)
       let projectRows = projectUsageAnalyzer.analyze(
         events: events,
@@ -163,18 +185,22 @@ final class AppDependencies: ObservableObject {
         period: selectedPeriod,
         toolFilter: selectedTool,
         modelFilter: selectedModel)
+      let costEstimate = usageCostAnalyzer.analyze(
+        events: filteredEvents, costProfiles: settings.modelCostProfiles)
       if animated {
         withAnimation(.snappy(duration: 0.25)) {
           summary = nextSummary
           modelEfficiencyRows = efficiencyRows
           projectUsageRows = projectRows
           usageAnomalies = anomalyRows
+          usageCostEstimate = costEstimate
         }
       } else {
         summary = nextSummary
         modelEfficiencyRows = efficiencyRows
         projectUsageRows = projectRows
         usageAnomalies = anomalyRows
+        usageCostEstimate = costEstimate
       }
     } catch {
       diagnosticsText = Redactor().redact(error.localizedDescription)
@@ -186,6 +212,8 @@ final class AppDependencies: ObservableObject {
     do {
       let todayEvents = try await database.fetchEvents(from: interval.start, to: interval.end)
       menuBarSummary = aggregator.summarize(events: todayEvents, period: .today)
+      menuBarCostEstimate = usageCostAnalyzer.analyze(
+        events: todayEvents, costProfiles: settings.modelCostProfiles)
       usagePulse = pulseAnalyzer.analyze(events: todayEvents)
     } catch {
       diagnosticsText = Redactor().redact(error.localizedDescription)
