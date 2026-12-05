@@ -237,6 +237,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
   public var liveRefreshEnabled: Bool
   public var liveRefreshIntervalSeconds: TimeInterval
   public var menuBarMetric: MenuBarMetric
+  public var showMenuBarTokens: Bool
+  public var showMenuBarCosts: Bool
   public var defaultReportingPeriod: ReportingPeriod
   public var launchAtLogin: Bool
   public var retentionPeriod: RetentionPeriod
@@ -254,6 +256,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     liveRefreshEnabled: Bool = true,
     liveRefreshIntervalSeconds: TimeInterval = Self.defaultLiveRefreshIntervalSeconds,
     menuBarMetric: MenuBarMetric = .usageStrip,
+    showMenuBarTokens: Bool = true,
+    showMenuBarCosts: Bool = false,
     defaultReportingPeriod: ReportingPeriod = .today,
     launchAtLogin: Bool = false,
     retentionPeriod: RetentionPeriod = .ninetyDays,
@@ -270,6 +274,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     self.liveRefreshEnabled = liveRefreshEnabled
     self.liveRefreshIntervalSeconds = Self.clampedLiveRefreshInterval(liveRefreshIntervalSeconds)
     self.menuBarMetric = menuBarMetric
+    self.showMenuBarTokens = showMenuBarTokens
+    self.showMenuBarCosts = showMenuBarCosts
     self.defaultReportingPeriod = defaultReportingPeriod
     self.launchAtLogin = launchAtLogin
     self.retentionPeriod = retentionPeriod
@@ -288,6 +294,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     case liveRefreshEnabled
     case liveRefreshIntervalSeconds
     case menuBarMetric
+    case showMenuBarTokens
+    case showMenuBarCosts
     case defaultReportingPeriod
     case launchAtLogin
     case retentionPeriod
@@ -313,8 +321,15 @@ public struct AppSettings: Codable, Equatable, Sendable {
       Self.clampedLiveRefreshInterval(
         try container.decodeIfPresent(TimeInterval.self, forKey: .liveRefreshIntervalSeconds)
           ?? Self.defaultLiveRefreshIntervalSeconds)
-    self.menuBarMetric =
+    let legacyMenuBarMetric =
       try container.decodeIfPresent(MenuBarMetric.self, forKey: .menuBarMetric) ?? .usageStrip
+    self.menuBarMetric = legacyMenuBarMetric
+    self.showMenuBarTokens =
+      try container.decodeIfPresent(Bool.self, forKey: .showMenuBarTokens)
+      ?? ![.sparklineToday, .estimatedCostToday, .iconOnly].contains(legacyMenuBarMetric)
+    self.showMenuBarCosts =
+      try container.decodeIfPresent(Bool.self, forKey: .showMenuBarCosts)
+      ?? (legacyMenuBarMetric == .estimatedCostToday)
     self.defaultReportingPeriod =
       try container.decodeIfPresent(ReportingPeriod.self, forKey: .defaultReportingPeriod) ?? .today
     self.launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false

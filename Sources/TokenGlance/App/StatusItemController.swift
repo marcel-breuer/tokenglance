@@ -76,38 +76,15 @@ final class StatusItemController: NSObject, ObservableObject {
     )
     let tooltip = "TokenGlance \(pulseTooltip)"
 
-    switch dependencies.settings.menuBarMetric {
-    case .usageStrip:
-      let metric = menuBarMetricText(summary: summary, strings: strings)
-      statusItem.length = NSStatusItem.variableLength
-      button.title = " \(metric.label)"
-      button.image = MenuBarSparklineRenderer.usageStripImage(
-        summary: summary,
-        pulse: dependencies.usagePulse)
-      button.imagePosition = .imageLeading
-      button.toolTip = tooltip
-      button.sizeToFit()
-    case .sparklineToday:
-      statusItem.length = 44
-      button.title = ""
-      button.image = MenuBarSparklineRenderer.image(summary: summary)
-      button.imagePosition = .imageOnly
-      button.toolTip = tooltip
-    case .iconOnly:
-      statusItem.length = NSStatusItem.squareLength
-      button.title = ""
-      button.image = symbolImage()
-      button.imagePosition = .imageOnly
-      button.toolTip = tooltip
-    case .totalToday, .lastHour, .inputToday, .outputToday, .estimatedCostToday:
-      let metric = menuBarMetricText(summary: summary, strings: strings)
-      statusItem.length = NSStatusItem.variableLength
-      button.title = " \(metric.label)"
-      button.image = symbolImage()
-      button.imagePosition = .imageLeading
-      button.toolTip = tooltip
-      button.sizeToFit()
-    }
+    let metric = menuBarMetricText(summary: summary, strings: strings)
+    statusItem.length = NSStatusItem.variableLength
+    button.title = metric.label.isEmpty ? "" : " \(metric.label)"
+    button.image = MenuBarSparklineRenderer.usageStripImage(
+      summary: summary,
+      pulse: dependencies.usagePulse)
+    button.imagePosition = .imageLeading
+    button.toolTip = tooltip
+    button.sizeToFit()
   }
 
   private func menuBarMetricText(summary: UsageSummary?, strings: AppStrings) -> (
@@ -117,26 +94,23 @@ final class StatusItemController: NSObject, ObservableObject {
       value.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)))
     }
 
-    switch dependencies.settings.menuBarMetric {
-    case .lastHour:
-      let tokens = summary?.buckets.last?.tokens.calculatedTotal ?? 0
-      let text = label(tokens)
-      return (text, strings.lastHourAccessibility(text))
-    case .inputToday:
-      let tokens = summary?.totals.inputTokens ?? 0
-      let text = label(tokens)
-      return (text, strings.inputTodayAccessibility(text))
-    case .outputToday:
-      let tokens = summary?.totals.outputTokens ?? 0
-      let text = label(tokens)
-      return (text, strings.outputTodayAccessibility(text))
-    case .estimatedCostToday:
-      let text = strings.costEstimateText(dependencies.menuBarCostEstimate)
-      return (text, strings.estimatedCostAccessibility(text))
-    case .usageStrip, .totalToday, .sparklineToday, .iconOnly:
+    var labels: [String] = []
+    var accessibility: [String] = []
+    if dependencies.settings.showMenuBarTokens {
       let tokens = summary?.totals.calculatedTotal ?? 0
-      return (label(tokens), strings.totalTokensTodayAccessibility(tokens))
+      let text = label(tokens)
+      labels.append(text)
+      accessibility.append(strings.totalTokensTodayAccessibility(tokens))
     }
+    if dependencies.settings.showMenuBarCosts {
+      let text = strings.costEstimateText(dependencies.menuBarCostEstimate)
+      labels.append(text)
+      accessibility.append(strings.estimatedCostAccessibility(text))
+    }
+    return (
+      labels.joined(separator: " · "),
+      accessibility.isEmpty ? strings.menuBarStripAccessibility : accessibility.joined(separator: ", ")
+    )
   }
 
   private func symbolImage() -> NSImage? {

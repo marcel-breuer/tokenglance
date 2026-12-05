@@ -9,6 +9,11 @@ struct AppStrings {
   }
 
   var menuBarMetric: String { pick(de: "Menüleistenanzeige", en: "Menu bar metric") }
+  var showMenuBarTokens: String { pick(de: "Tokens anzeigen", en: "Show tokens") }
+  var showMenuBarCosts: String { pick(de: "Geschätzte Kosten anzeigen", en: "Show estimated costs") }
+  var menuBarStripAccessibility: String {
+    pick(de: "Token-Nutzungsverlauf", en: "Token usage strip")
+  }
   var defaultPeriod: String { pick(de: "Standardzeitraum", en: "Default period") }
   var retention: String { pick(de: "Aufbewahrung", en: "Retention") }
   var languageSetting: String { pick(de: "Sprache", en: "Language") }

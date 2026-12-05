@@ -19,10 +19,9 @@ struct SettingsView: View {
           Text(period.localizedName(using: strings)).tag(period)
         }
       }
-      Picker(strings.menuBarMetric, selection: $dependencies.settings.menuBarMetric) {
-        ForEach(MenuBarMetric.selectableCases, id: \.self) { metric in
-          Text(metric.localizedName(using: strings)).tag(metric)
-        }
+      Section(strings.menuBarMetric) {
+        Toggle(strings.showMenuBarTokens, isOn: $dependencies.settings.showMenuBarTokens)
+        Toggle(strings.showMenuBarCosts, isOn: $dependencies.settings.showMenuBarCosts)
       }
       Picker(strings.retention, selection: $dependencies.settings.retentionPeriod) {
         ForEach(RetentionPeriod.allCases, id: \.self) { period in
