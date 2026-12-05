@@ -50,6 +50,7 @@ final class AppDependencies: ObservableObject {
 
   private var hasStarted = false
   private var liveRefreshTask: Task<Void, Never>?
+  private var modelPriceRefreshTask: Task<Void, Never>?
 
   private enum RefreshMode {
     case full
@@ -58,6 +59,7 @@ final class AppDependencies: ObservableObject {
 
   deinit {
     liveRefreshTask?.cancel()
+    modelPriceRefreshTask?.cancel()
     let receiver = claudeTelemetryReceiver
     let geminiReceiver = geminiTelemetryReceiver
     Task {
@@ -90,7 +92,10 @@ final class AppDependencies: ObservableObject {
           _ = try? await geminiTelemetryReceiver.start()
         }
         await refresh(mode: .full)
-        Task { await refreshModelPrices() }
+        Task {
+          await refreshModelPrices()
+          scheduleModelPriceRefresh()
+        }
         configureLiveRefresh()
         updateRelaunchMonitor.start()
       } catch {
@@ -104,14 +109,35 @@ final class AppDependencies: ObservableObject {
   }
 
   func refreshModelPrices() async {
-    guard !isRefreshingModelPrices else { return }
+    let now = Date()
+    guard !isRefreshingModelPrices,
+      settings.modelCostLastRefreshAt.map({ now.timeIntervalSince($0) >= 24 * 60 * 60 }) ?? true
+    else { return }
     isRefreshingModelPrices = true
     defer { isRefreshingModelPrices = false }
+    settings.modelCostLastRefreshAt = now
+    try? await settingsStore.save(settings)
     settings.modelCostProfiles = await ModelCostPricing.refresh(
       profiles: settings.modelCostProfiles)
     try? await settingsStore.save(settings)
     await loadMenuBarSummary()
     await loadSummary(animated: false)
+  }
+
+  private func scheduleModelPriceRefresh() {
+    modelPriceRefreshTask?.cancel()
+    guard let lastRefresh = settings.modelCostLastRefreshAt else { return }
+    let delay = max(0, 24 * 60 * 60 - Date().timeIntervalSince(lastRefresh))
+    modelPriceRefreshTask = Task { [weak self] in
+      do {
+        try await Task.sleep(for: .seconds(delay))
+      } catch {
+        return
+      }
+      guard let self else { return }
+      await self.refreshModelPrices()
+      self.scheduleModelPriceRefresh()
+    }
   }
 
   private func refresh(mode: RefreshMode) async {
@@ -163,30 +189,38 @@ final class AppDependencies: ObservableObject {
     let interval = aggregator.interval(for: selectedPeriod)
     do {
       events = try await database.fetchEvents(from: interval.start, to: interval.end)
-      let nextSummary = aggregator.summarize(
-        events: events,
-        period: selectedPeriod,
-        toolFilter: selectedTool,
-        modelFilter: selectedModel)
-      let filteredEvents = events.filter { event in
-        (selectedTool.map { event.tool == $0 } ?? true)
-          && (selectedModel.map { event.model == $0 } ?? true)
-      }
-      let efficiencyRows = modelEfficiencyAnalyzer.analyze(
-        events: filteredEvents,
-        costProfiles: settings.modelCostProfiles)
-      let projectRows = projectUsageAnalyzer.analyze(
-        events: events,
-        toolFilter: selectedTool,
-        modelFilter: selectedModel,
-        costProfiles: settings.modelCostProfiles)
-      let anomalyRows = usageAnomalyAnalyzer.analyze(
-        events: events,
-        period: selectedPeriod,
-        toolFilter: selectedTool,
-        modelFilter: selectedModel)
-      let costEstimate = usageCostAnalyzer.analyze(
-        events: filteredEvents, costProfiles: settings.modelCostProfiles)
+      let loadedEvents = events
+      let period = selectedPeriod
+      let tool = selectedTool
+      let model = selectedModel
+      let profiles = settings.modelCostProfiles
+      let aggregator = self.aggregator
+      let modelEfficiencyAnalyzer = self.modelEfficiencyAnalyzer
+      let projectUsageAnalyzer = self.projectUsageAnalyzer
+      let usageAnomalyAnalyzer = self.usageAnomalyAnalyzer
+      let usageCostAnalyzer = self.usageCostAnalyzer
+      let (nextSummary, efficiencyRows, projectRows, anomalyRows, costEstimate) =
+        await Task.detached(priority: .userInitiated) {
+          let summary = aggregator.summarize(
+            events: loadedEvents, period: period, toolFilter: tool, modelFilter: model)
+          let filteredEvents = loadedEvents.filter { event in
+            (tool.map { event.tool == $0 } ?? true)
+              && (model.map { event.model == $0 } ?? true)
+          }
+          let costs = usageCostAnalyzer.analyzeDashboard(
+            events: filteredEvents, costProfiles: profiles)
+          return (
+            summary,
+            modelEfficiencyAnalyzer.analyze(
+              events: filteredEvents, costProfiles: profiles,
+              costEstimatesByModel: costs.byModel),
+            projectUsageAnalyzer.analyze(
+              events: loadedEvents, toolFilter: tool, modelFilter: model,
+              costProfiles: profiles, costEstimatesByProject: costs.byProject),
+            usageAnomalyAnalyzer.analyze(
+              events: loadedEvents, period: period, toolFilter: tool, modelFilter: model),
+            costs.total)
+        }.value
       if animated {
         withAnimation(.snappy(duration: 0.25)) {
           summary = nextSummary
@@ -211,10 +245,20 @@ final class AppDependencies: ObservableObject {
     let interval = aggregator.interval(for: .today)
     do {
       let todayEvents = try await database.fetchEvents(from: interval.start, to: interval.end)
-      menuBarSummary = aggregator.summarize(events: todayEvents, period: .today)
-      menuBarCostEstimate = usageCostAnalyzer.analyze(
-        events: todayEvents, costProfiles: settings.modelCostProfiles)
-      usagePulse = pulseAnalyzer.analyze(events: todayEvents)
+      let aggregator = self.aggregator
+      let usageCostAnalyzer = self.usageCostAnalyzer
+      let pulseAnalyzer = self.pulseAnalyzer
+      let profiles = settings.modelCostProfiles
+      let (summary, costEstimate, pulse) = await Task.detached(priority: .userInitiated) {
+        (
+          aggregator.summarize(events: todayEvents, period: .today),
+          usageCostAnalyzer.analyze(events: todayEvents, costProfiles: profiles),
+          pulseAnalyzer.analyze(events: todayEvents)
+        )
+      }.value
+      menuBarSummary = summary
+      menuBarCostEstimate = costEstimate
+      usagePulse = pulse
     } catch {
       diagnosticsText = Redactor().redact(error.localizedDescription)
     }

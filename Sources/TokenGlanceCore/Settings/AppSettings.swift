@@ -242,6 +242,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
   public var retentionPeriod: RetentionPeriod
   public var language: AppLanguage
   public var modelCostProfiles: [ModelCostProfile]
+  public var modelCostLastRefreshAt: Date?
   public var usageBudgets: [UsageBudget]
   public var budgetAlertsEnabled: Bool
   public var deliveredBudgetAlerts: Set<String>
@@ -258,6 +259,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     retentionPeriod: RetentionPeriod = .ninetyDays,
     language: AppLanguage = .system,
     modelCostProfiles: [ModelCostProfile] = [],
+    modelCostLastRefreshAt: Date? = nil,
     usageBudgets: [UsageBudget] = [],
     budgetAlertsEnabled: Bool = true,
     deliveredBudgetAlerts: Set<String> = [],
@@ -273,6 +275,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     self.retentionPeriod = retentionPeriod
     self.language = language
     self.modelCostProfiles = modelCostProfiles
+    self.modelCostLastRefreshAt = modelCostLastRefreshAt
     self.usageBudgets = usageBudgets
     self.budgetAlertsEnabled = budgetAlertsEnabled
     self.deliveredBudgetAlerts = deliveredBudgetAlerts
@@ -290,6 +293,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     case retentionPeriod
     case language
     case modelCostProfiles
+    case modelCostLastRefreshAt
     case usageBudgets
     case budgetAlertsEnabled
     case deliveredBudgetAlerts
@@ -319,6 +323,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     self.language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
     self.modelCostProfiles =
       try container.decodeIfPresent([ModelCostProfile].self, forKey: .modelCostProfiles) ?? []
+    self.modelCostLastRefreshAt =
+      try container.decodeIfPresent(Date.self, forKey: .modelCostLastRefreshAt)
     self.usageBudgets = try container.decodeIfPresent([UsageBudget].self, forKey: .usageBudgets) ?? []
     self.budgetAlertsEnabled = try container.decodeIfPresent(Bool.self, forKey: .budgetAlertsEnabled) ?? true
     self.deliveredBudgetAlerts = try container.decodeIfPresent(Set<String>.self, forKey: .deliveredBudgetAlerts) ?? []

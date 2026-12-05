@@ -23,7 +23,8 @@ public struct ProjectUsageAnalyzer: Sendable {
     events: [UsageEvent],
     toolFilter: ToolIdentifier? = nil,
     modelFilter: String? = nil,
-    costProfiles: [ModelCostProfile] = []
+    costProfiles: [ModelCostProfile] = [],
+    costEstimatesByProject: [String: UsageCostEstimate]? = nil
   ) -> [ProjectUsageRow] {
     let filtered = events.filter { event in
       event.projectIdentifierHash != nil
@@ -34,7 +35,8 @@ public struct ProjectUsageAnalyzer: Sendable {
 
     return groups.map { hash, projectEvents in
       let tokens = aggregator.combine(projectEvents.map(\.tokens))
-      let costs = costAnalyzer.analyze(events: projectEvents, costProfiles: costProfiles)
+      let costs = costEstimatesByProject?[hash]
+        ?? costAnalyzer.analyze(events: projectEvents, costProfiles: costProfiles)
       let currency = costs.amountsByCurrency.count == 1 ? costs.amountsByCurrency.first : nil
       return ProjectUsageRow(
         projectIdentifierHash: hash,
