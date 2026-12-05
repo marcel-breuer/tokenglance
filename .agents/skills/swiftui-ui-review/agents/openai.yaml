@@ -1,0 +1,4 @@
+interface:
+  display_name: "SwiftUI UI Review"
+  short_description: "Review and refine native SwiftUI interfaces"
+  default_prompt: "Use $swiftui-ui-review on this SwiftUI screen."
