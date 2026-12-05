@@ -1,6 +1,6 @@
 ---
-name: unslop
-description: Audits and improves visual UI craft while preserving product behavior and established design conventions. Use for new views, redesigns, focused UI reviews, or when asked to unslop, polish or clean up an interface. Upstream workflow targets React, Tailwind, HTML and CSS; this repository adaptation also guides native SwiftUI work.
+name: swiftui-ui-review
+description: Audits and improves visual UI craft for this native SwiftUI app while preserving product behavior and established design conventions. Use for new SwiftUI views, redesigns, focused UI reviews, or when asked to polish or clean up the interface.
 license: CC-BY-4.0
 metadata:
   author: Damir Sokolovsky
