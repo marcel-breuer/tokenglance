@@ -13,7 +13,7 @@ on:
     inputs:
       version:
         description: "Semantic version to tag and release, without v prefix"
-        required: true
+        required: false
         type: string
 
 permissions:
@@ -33,7 +33,7 @@ jobs:
         env:
           RELEASE_VERSION_INPUT: ${{ github.event.inputs.version }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && -n "$RELEASE_VERSION_INPUT" ]]; then
             VERSION="$RELEASE_VERSION_INPUT"
           else
             git fetch --tags origin
