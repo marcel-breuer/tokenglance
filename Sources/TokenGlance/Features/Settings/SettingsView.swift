@@ -18,102 +18,144 @@ struct SettingsView: View {
   private var strings: AppStrings { AppStrings(dependencies.settings.language) }
 
   var body: some View {
-    Form {
-      DisclosureGroup(isExpanded: $generalExpanded) {
-        Picker(strings.languageSetting, selection: $dependencies.settings.language) {
-          ForEach(AppLanguage.allCases, id: \.self) { language in
-            Text(language.localizedName(using: strings)).tag(language)
-          }
-        }
-        Picker(strings.defaultPeriod, selection: $dependencies.settings.defaultReportingPeriod) {
-          ForEach(ReportingPeriod.allCases, id: \.self) { period in
-            Text(period.localizedName(using: strings)).tag(period)
-          }
-        }
-        Picker(strings.retention, selection: $dependencies.settings.retentionPeriod) {
-          ForEach(RetentionPeriod.allCases, id: \.self) { period in
-            Text(period.localizedName(using: strings)).tag(period)
-          }
-        }
-        launchAtLoginToggle
-      } label: {
-        Text(strings.general)
-      }
-
-      DisclosureGroup(isExpanded: $menuBarExpanded) {
-        Toggle(strings.showMenuBarTokens, isOn: $dependencies.settings.showMenuBarTokens)
-        Toggle(strings.showMenuBarCosts, isOn: $dependencies.settings.showMenuBarCosts)
-      } label: {
-        Text(strings.menuBar)
-      }
-
-      DisclosureGroup(isExpanded: $liveUpdatesExpanded) {
-        Toggle(strings.liveRefresh, isOn: $dependencies.settings.liveRefreshEnabled)
-        Stepper(
-          strings.everySeconds(Int(dependencies.settings.liveRefreshIntervalSeconds)),
-          value: $dependencies.settings.liveRefreshIntervalSeconds,
-          in: AppSettings.minimumLiveRefreshIntervalSeconds...AppSettings.maximumLiveRefreshIntervalSeconds,
-          step: 15
-        )
-        .disabled(!dependencies.settings.liveRefreshEnabled)
-        Text(strings.autoRefreshDescription)
-          .font(.caption)
-          .foregroundStyle(.secondary)
-      } label: {
-        Text(strings.liveUpdates)
-      }
-
-      DisclosureGroup(isExpanded: costProfilesExpansion) {
-        costProfilesContent
-      } label: {
-        Text(strings.costProfiles)
-      }
-
-      DisclosureGroup(isExpanded: $usageBudgetsExpanded) {
-        usageBudgetsContent
-      } label: {
-        Text(strings.usageBudgets)
-      }
-
-      DisclosureGroup(isExpanded: $collectorsExpanded) {
-        ForEach(CollectorIdentifier.allCases, id: \.self) { collector in
-          Toggle(
-            collector.displayName,
-            isOn: Binding(
-              get: { dependencies.settings.enabledCollectors.contains(collector) },
-              set: { enabled in
-                if enabled {
-                  dependencies.settings.enabledCollectors.insert(collector)
-                } else {
-                  dependencies.settings.enabledCollectors.remove(collector)
-                }
-                dependencies.saveSettings()
+    ScrollView {
+      VStack(alignment: .leading, spacing: 12) {
+        section(strings.general, isExpanded: $generalExpanded) {
+          labeledRow(strings.languageSetting) {
+            Picker("", selection: $dependencies.settings.language) {
+              ForEach(AppLanguage.allCases, id: \.self) { language in
+                Text(language.localizedName(using: strings)).tag(language)
               }
-            ))
+            }
+          }
+          labeledRow(strings.defaultPeriod) {
+            Picker("", selection: $dependencies.settings.defaultReportingPeriod) {
+              ForEach(ReportingPeriod.allCases, id: \.self) { period in
+                Text(period.localizedName(using: strings)).tag(period)
+              }
+            }
+          }
+          labeledRow(strings.retention) {
+            Picker("", selection: $dependencies.settings.retentionPeriod) {
+              ForEach(RetentionPeriod.allCases, id: \.self) { period in
+                Text(period.localizedName(using: strings)).tag(period)
+              }
+            }
+          }
+          launchAtLoginToggle
         }
-      } label: {
-        Text(strings.collectors)
-      }
 
-      DisclosureGroup(isExpanded: $dataExpanded) {
-        Button(strings.deleteAllLocalUsageData, role: .destructive) {
-          dependencies.deleteAllData()
+        section(strings.menuBar, isExpanded: $menuBarExpanded) {
+          Toggle(strings.showMenuBarTokens, isOn: $dependencies.settings.showMenuBarTokens)
+          Toggle(strings.showMenuBarCosts, isOn: $dependencies.settings.showMenuBarCosts)
         }
-        Text(strings.dataStoredUnder)
-          .font(.caption)
-          .foregroundStyle(.secondary)
-      } label: {
-        Text(strings.data)
+
+        section(strings.liveUpdates, isExpanded: $liveUpdatesExpanded) {
+          Toggle(strings.liveRefresh, isOn: $dependencies.settings.liveRefreshEnabled)
+          Stepper(
+            strings.everySeconds(Int(dependencies.settings.liveRefreshIntervalSeconds)),
+            value: $dependencies.settings.liveRefreshIntervalSeconds,
+            in: AppSettings.minimumLiveRefreshIntervalSeconds...AppSettings.maximumLiveRefreshIntervalSeconds,
+            step: 15
+          )
+          .disabled(!dependencies.settings.liveRefreshEnabled)
+          note(strings.autoRefreshDescription)
+        }
+
+        section(strings.costProfiles, isExpanded: costProfilesExpansion) {
+          costProfilesContent
+        }
+
+        section(strings.usageBudgets, isExpanded: $usageBudgetsExpanded) {
+          usageBudgetsContent
+        }
+
+        section(strings.collectors, isExpanded: $collectorsExpanded) {
+          ForEach(CollectorIdentifier.allCases, id: \.self) { collector in
+            Toggle(
+              collector.displayName,
+              isOn: Binding(
+                get: { dependencies.settings.enabledCollectors.contains(collector) },
+                set: { enabled in
+                  if enabled {
+                    dependencies.settings.enabledCollectors.insert(collector)
+                  } else {
+                    dependencies.settings.enabledCollectors.remove(collector)
+                  }
+                  dependencies.saveSettings()
+                }
+              ))
+          }
+        }
+
+        section(strings.data, isExpanded: $dataExpanded) {
+          Button(strings.deleteAllLocalUsageData, role: .destructive) {
+            dependencies.deleteAllData()
+          }
+          note(strings.dataStoredUnder)
+        }
       }
+      .toggleStyle(.checkbox)
+      .padding(16)
+      .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .scrollContentBackground(.hidden)
     .glassBackdrop()
-    .padding(16)
     .frame(minWidth: 360, idealWidth: 440, maxWidth: .infinity)
     .onChange(of: dependencies.settings.defaultReportingPeriod) { _, period in
       dependencies.selectedPeriod = period
     }
     .onChange(of: dependencies.settings) { _, _ in dependencies.saveSettings() }
+  }
+
+  private func section<Content: View>(
+    _ title: String, isExpanded: Binding<Bool>, @ViewBuilder content: () -> Content
+  ) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Button {
+        isExpanded.wrappedValue.toggle()
+      } label: {
+        HStack(spacing: 8) {
+          Image(systemName: "chevron.right")
+            .font(.caption.weight(.semibold))
+            .rotationEffect(.degrees(isExpanded.wrappedValue ? 90 : 0))
+            .frame(width: 12)
+          Text(title).font(.headline)
+          Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityAddTraits(.isHeader)
+      .accessibilityValue(isExpanded.wrappedValue ? "expanded" : "collapsed")
+      if isExpanded.wrappedValue {
+        VStack(alignment: .leading, spacing: 10) {
+          content()
+        }
+        .padding(.horizontal, 14)
+        .padding(.bottom, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
+    }
+    .glassSurface(.panel)
+  }
+
+  private func labeledRow<Control: View>(
+    _ label: String, @ViewBuilder control: () -> Control
+  ) -> some View {
+    HStack {
+      Text(label)
+      Spacer(minLength: 8)
+      control().labelsHidden().fixedSize()
+    }
+  }
+
+  private func note(_ text: String) -> some View {
+    Text(text)
+      .font(.caption)
+      .foregroundStyle(.secondary)
+      .fixedSize(horizontal: false, vertical: true)
   }
 
   private var launchAtLoginToggle: some View {
@@ -144,11 +186,8 @@ struct SettingsView: View {
 
   private var costProfilesContent: some View {
     Group {
+      note(strings.costProfileCount(dependencies.settings.modelCostProfiles.count))
       HStack {
-        Text(strings.costProfileCount(dependencies.settings.modelCostProfiles.count))
-          .font(.caption)
-          .foregroundStyle(.secondary)
-        Spacer(minLength: 8)
         Button {
           Task { await dependencies.refreshModelPrices() }
         } label: {
@@ -167,10 +206,10 @@ struct SettingsView: View {
         } label: {
           Label(strings.addCostProfile, systemImage: "plus")
         }
+        Spacer(minLength: 0)
       }
-      Text(strings.pricePresetNote)
-        .font(.caption)
-        .foregroundStyle(.secondary)
+      .controlSize(.small)
+      note(strings.pricePresetNote)
       TextField(strings.searchCostProfiles, text: $profileSearch)
         .textFieldStyle(.roundedBorder)
 
@@ -178,6 +217,7 @@ struct SettingsView: View {
         DisclosureGroup(isExpanded: familyExpansion(for: family)) {
           ForEach(profileIndices(for: family), id: \.self) { index in
             costProfileRow(at: index)
+              .id("\(index)-\(dependencies.settings.modelCostProfiles[index].modelPattern)")
           }
         } label: {
           HStack {
@@ -238,8 +278,10 @@ struct SettingsView: View {
     let profile = dependencies.settings.modelCostProfiles[index]
     return DisclosureGroup {
       VStack(alignment: .leading, spacing: 8) {
-        TextField(strings.modelPattern, text: pricePatternBinding(at: index))
-          .textFieldStyle(.roundedBorder)
+        ProfilePatternField(title: strings.modelPattern, value: profile.modelPattern) { value in
+          dependencies.settings.modelCostProfiles[index].modelPattern = value
+          dependencies.settings.modelCostProfiles[index].hasUserOverride = true
+        }
         priceField(strings.inputCost, value: priceBinding(at: index, keyPath: \.inputCostPerMillion))
         priceField(strings.outputCost, value: priceBinding(at: index, keyPath: \.outputCostPerMillion))
         priceField(strings.cachedCost, value: priceBinding(at: index, keyPath: \.cachedInputCostPerMillion))
@@ -265,7 +307,7 @@ struct SettingsView: View {
         }
       }
       .padding(12)
-      .glassSurface(.panel)
+      .glassSurface(.inset)
     } label: {
       HStack {
         Text(profile.modelPattern)
@@ -336,7 +378,8 @@ struct SettingsView: View {
         }
       }
       .padding(12)
-      .glassSurface(.panel)
+      .glassSurface(.inset)
+      .disabled(!dependencies.settings.budgetAlertsEnabled)
     } label: {
       HStack(spacing: 8) {
         Text(dependencies.settings.usageBudgets[index].name.isEmpty
@@ -354,7 +397,6 @@ struct SettingsView: View {
         .labelsHidden()
       }
     }
-    .disabled(!dependencies.settings.budgetAlertsEnabled)
   }
 
   private func budgetSummary(at index: Int) -> String {
@@ -407,15 +449,6 @@ struct SettingsView: View {
       })
   }
 
-  private func pricePatternBinding(at index: Int) -> Binding<String> {
-    Binding(
-      get: { dependencies.settings.modelCostProfiles[index].modelPattern },
-      set: { value in
-        dependencies.settings.modelCostProfiles[index].modelPattern = value
-        dependencies.settings.modelCostProfiles[index].hasUserOverride = true
-      })
-  }
-
   private func cacheCreationBinding(at index: Int) -> Binding<Double> {
     Binding(
       get: { dependencies.settings.modelCostProfiles[index].cacheCreationCostPerMillion ?? 0 },
@@ -423,5 +456,30 @@ struct SettingsView: View {
         dependencies.settings.modelCostProfiles[index].cacheCreationCostPerMillion = value
         dependencies.settings.modelCostProfiles[index].hasUserOverride = true
       })
+  }
+}
+
+/// Edits the pattern in a local draft and commits on return or focus loss, so the row does not
+/// jump to another family group while typing.
+private struct ProfilePatternField: View {
+  let title: String
+  let commit: (String) -> Void
+  @State private var draft: String
+  @FocusState private var focused: Bool
+
+  init(title: String, value: String, commit: @escaping (String) -> Void) {
+    self.title = title
+    self.commit = commit
+    _draft = State(initialValue: value)
+  }
+
+  var body: some View {
+    TextField(title, text: $draft)
+      .textFieldStyle(.roundedBorder)
+      .focused($focused)
+      .onSubmit { commit(draft) }
+      .onChange(of: focused) { _, isFocused in
+        if !isFocused { commit(draft) }
+      }
   }
 }
