@@ -9,6 +9,8 @@ struct AppStrings {
   }
 
   var menuBarMetric: String { pick(de: "Menüleistenanzeige", en: "Menu bar metric") }
+  var general: String { pick(de: "Allgemein", en: "General") }
+  var menuBar: String { pick(de: "Menüleiste", en: "Menu bar") }
   var showMenuBarTokens: String { pick(de: "Tokens anzeigen", en: "Show tokens") }
   var showMenuBarCosts: String { pick(de: "Geschätzte Kosten anzeigen", en: "Show estimated costs") }
   var menuBarStripAccessibility: String {
@@ -93,6 +95,31 @@ struct AppStrings {
       en: "No unusual token spikes in the selected period.")
   }
   var costProfiles: String { pick(de: "Kostenprofile", en: "Cost Profiles") }
+  func costProfileCount(_ count: Int) -> String {
+    pick(de: "\(count) Preisprofile", en: "\(count) price profiles")
+  }
+  var searchCostProfiles: String { pick(de: "Kostenprofile suchen", en: "Search cost profiles") }
+  var deleteCostProfile: String { pick(de: "Kostenprofil löschen", en: "Delete cost profile") }
+  var deleteBudget: String { pick(de: "Budget löschen", en: "Delete budget") }
+  func budgetEnabled(name: String) -> String {
+    pick(de: "Budget \(name) aktiviert", en: "Enable \(name) budget")
+  }
+  func profileFamily(_ family: String) -> String {
+    switch family {
+    case "gpt": return pick(de: "GPT", en: "GPT")
+    case "claude": return pick(de: "Claude", en: "Claude")
+    case "gemini": return pick(de: "Gemini", en: "Gemini")
+    default: return pick(de: "Andere", en: "Other")
+    }
+  }
+  func costProfilePriceSummary(_ input: String, _ output: String) -> String {
+    pick(
+      de: "\(input) Eingabe / \(output) Ausgabe pro 1 Mio.",
+      en: "\(input) in / \(output) out per 1M")
+  }
+  func budgetSummary(amount: String, unit: String, period: String) -> String {
+    pick(de: "\(amount) \(unit) · \(period)", en: "\(amount) \(unit) · \(period)")
+  }
   var addCostProfile: String { pick(de: "Kostenprofil hinzufügen", en: "Add cost profile") }
   var modelPattern: String { pick(de: "Modellmuster", en: "Model pattern") }
   var inputCost: String { pick(de: "Input / Mio.", en: "Input / 1M") }
@@ -107,7 +134,6 @@ struct AppStrings {
   }
   var estimatedCost: String { pick(de: "Geschätzte Kosten", en: "Estimated cost") }
   var noPrice: String { pick(de: "n. v.", en: "n/a") }
-  var knownPricesOnly: String { pick(de: "nur bekannte Preise", en: "known prices only") }
   var pricePresetNote: String {
     pick(
       de:
@@ -130,7 +156,7 @@ struct AppStrings {
       }
     }
     let total = amounts.joined(separator: " · ")
-    return estimate.unpricedEventCount == 0 ? total : "~\(total) · \(knownPricesOnly)"
+    return estimate.unpricedEventCount == 0 ? total : "~\(total)"
   }
   var usageBudgets: String { pick(de: "Nutzungsbudgets", en: "Usage Budgets") }
   var budgetAlerts: String { pick(de: "Budgetmitteilungen", en: "Budget notifications") }

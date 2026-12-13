@@ -5,180 +5,77 @@ import TokenGlanceCore
 
 struct SettingsView: View {
   @EnvironmentObject private var dependencies: AppDependencies
+  @AppStorage("settings.general.expanded") private var generalExpanded = true
+  @AppStorage("settings.menuBar.expanded") private var menuBarExpanded = true
+  @AppStorage("settings.liveUpdates.expanded") private var liveUpdatesExpanded = true
+  @AppStorage("settings.costProfiles.expanded") private var costProfilesExpanded = false
+  @AppStorage("settings.usageBudgets.expanded") private var usageBudgetsExpanded = false
+  @AppStorage("settings.collectors.expanded") private var collectorsExpanded = false
+  @AppStorage("settings.data.expanded") private var dataExpanded = false
+  @State private var profileSearch = ""
+  @State private var expandedProfileFamilies = Set<String>()
+
   private var strings: AppStrings { AppStrings(dependencies.settings.language) }
 
   var body: some View {
     Form {
-      Picker(strings.languageSetting, selection: $dependencies.settings.language) {
-        ForEach(AppLanguage.allCases, id: \.self) { language in
-          Text(language.localizedName(using: strings)).tag(language)
+      DisclosureGroup(isExpanded: $generalExpanded) {
+        Picker(strings.languageSetting, selection: $dependencies.settings.language) {
+          ForEach(AppLanguage.allCases, id: \.self) { language in
+            Text(language.localizedName(using: strings)).tag(language)
+          }
         }
-      }
-      Picker(strings.defaultPeriod, selection: $dependencies.settings.defaultReportingPeriod) {
-        ForEach(ReportingPeriod.allCases, id: \.self) { period in
-          Text(period.localizedName(using: strings)).tag(period)
+        Picker(strings.defaultPeriod, selection: $dependencies.settings.defaultReportingPeriod) {
+          ForEach(ReportingPeriod.allCases, id: \.self) { period in
+            Text(period.localizedName(using: strings)).tag(period)
+          }
         }
+        Picker(strings.retention, selection: $dependencies.settings.retentionPeriod) {
+          ForEach(RetentionPeriod.allCases, id: \.self) { period in
+            Text(period.localizedName(using: strings)).tag(period)
+          }
+        }
+        launchAtLoginToggle
+      } label: {
+        Text(strings.general)
       }
-      Section(strings.menuBarMetric) {
+
+      DisclosureGroup(isExpanded: $menuBarExpanded) {
         Toggle(strings.showMenuBarTokens, isOn: $dependencies.settings.showMenuBarTokens)
         Toggle(strings.showMenuBarCosts, isOn: $dependencies.settings.showMenuBarCosts)
+      } label: {
+        Text(strings.menuBar)
       }
-      Picker(strings.retention, selection: $dependencies.settings.retentionPeriod) {
-        ForEach(RetentionPeriod.allCases, id: \.self) { period in
-          Text(period.localizedName(using: strings)).tag(period)
-        }
-      }
-      Toggle(
-        strings.launchAtLogin,
-        isOn: Binding(
-          get: { dependencies.settings.launchAtLogin },
-          set: { enabled in
-            do {
-              try LaunchAtLoginController.setEnabled(enabled)
-              dependencies.settings.launchAtLogin = enabled
-            } catch {
-              dependencies.diagnosticsText = Redactor().redact(error.localizedDescription)
-              dependencies.settings.launchAtLogin = LaunchAtLoginController.isEnabled
-            }
-            dependencies.saveSettings()
-          }
-        )
-      )
-      Section(strings.liveUpdates) {
+
+      DisclosureGroup(isExpanded: $liveUpdatesExpanded) {
         Toggle(strings.liveRefresh, isOn: $dependencies.settings.liveRefreshEnabled)
         Stepper(
           strings.everySeconds(Int(dependencies.settings.liveRefreshIntervalSeconds)),
           value: $dependencies.settings.liveRefreshIntervalSeconds,
-          in: AppSettings
-            .minimumLiveRefreshIntervalSeconds...AppSettings.maximumLiveRefreshIntervalSeconds,
+          in: AppSettings.minimumLiveRefreshIntervalSeconds...AppSettings.maximumLiveRefreshIntervalSeconds,
           step: 15
         )
         .disabled(!dependencies.settings.liveRefreshEnabled)
         Text(strings.autoRefreshDescription)
           .font(.caption)
           .foregroundStyle(.secondary)
+      } label: {
+        Text(strings.liveUpdates)
       }
-      Section(strings.costProfiles) {
-        Text(strings.costProfileDescription(dependencies.settings.modelCostProfiles.count))
-          .font(.caption)
-          .foregroundStyle(.secondary)
-        Text(strings.pricePresetNote)
-          .font(.caption)
-          .foregroundStyle(.secondary)
-        Button {
-          Task { await dependencies.refreshModelPrices() }
-        } label: {
-          Label(
-            dependencies.isRefreshingModelPrices
-              ? strings.refreshingPrices : strings.refreshPrices,
-            systemImage: dependencies.isRefreshingModelPrices
-              ? "arrow.triangle.2.circlepath" : "arrow.clockwise")
-        }
-        .disabled(dependencies.isRefreshingModelPrices)
-        ForEach(dependencies.settings.modelCostProfiles.indices, id: \.self) { index in
-          VStack(alignment: .leading, spacing: 6) {
-            TextField(
-              strings.modelPattern,
-              text: pricePatternBinding(at: index)
-            )
-            .textFieldStyle(.roundedBorder)
-            VStack(spacing: 6) {
-              priceField(
-                strings.inputCost,
-                value: priceBinding(at: index, keyPath: \.inputCostPerMillion))
-              priceField(
-                strings.outputCost,
-                value: priceBinding(at: index, keyPath: \.outputCostPerMillion))
-              priceField(
-                strings.cachedCost,
-                value: priceBinding(at: index, keyPath: \.cachedInputCostPerMillion))
-              priceField(strings.cacheWriteCost, value: cacheCreationBinding(at: index))
-            }
-            HStack {
-              Button {
-                dependencies.settings.modelCostProfiles.remove(at: index)
-              } label: {
-                Image(systemName: "trash")
-              }
-              .buttonStyle(.borderless)
-            }
-            if let source = dependencies.settings.modelCostProfiles[index].sourceURL,
-              let url = URL(string: source),
-              let date = dependencies.settings.modelCostProfiles[index].checkedOn
-            {
-              let label = dependencies.settings.modelCostProfiles[index].hasUserOverride
-                ? strings.overriddenPriceSourceLabel(date)
-                : strings.priceSourceLabel(date)
-              Link(label, destination: url)
-                .font(.caption)
-            }
-          }
-          .padding(12)
-          .glassSurface(.panel)
-        }
-        Button {
-          dependencies.settings.modelCostProfiles.append(
-            ModelCostProfile(modelPattern: "gpt", inputCostPerMillion: 0, outputCostPerMillion: 0)
-          )
-        } label: {
-          Label(strings.addCostProfile, systemImage: "plus")
-        }
+
+      DisclosureGroup(isExpanded: costProfilesExpansion) {
+        costProfilesContent
+      } label: {
+        Text(strings.costProfiles)
       }
-      Section(strings.usageBudgets) {
-        Toggle(strings.budgetAlerts, isOn: $dependencies.settings.budgetAlertsEnabled)
-        Text(strings.budgetAlertHelp)
-          .font(.caption)
-          .foregroundStyle(.secondary)
-        ForEach(dependencies.settings.usageBudgets.indices, id: \.self) { index in
-          VStack(alignment: .leading, spacing: 8) {
-            HStack {
-              TextField(strings.budgetName, text: $dependencies.settings.usageBudgets[index].name)
-              Toggle("", isOn: $dependencies.settings.usageBudgets[index].isEnabled)
-                .labelsHidden()
-              Button {
-                dependencies.settings.usageBudgets.remove(at: index)
-              } label: {
-                Image(systemName: "trash")
-              }
-              .buttonStyle(.borderless)
-            }
-            TextField(
-              strings.budgetLimit,
-              value: $dependencies.settings.usageBudgets[index].limit,
-              format: .number.precision(.fractionLength(0...2)))
-            Picker(strings.budgetPeriod, selection: $dependencies.settings.usageBudgets[index].period) {
-              Text(strings.dailyBudget).tag(UsageBudgetPeriod.day)
-              Text(strings.weeklyBudget).tag(UsageBudgetPeriod.week)
-              Text(strings.monthlyBudget).tag(UsageBudgetPeriod.month)
-            }
-            Picker(strings.budgetMetric, selection: $dependencies.settings.usageBudgets[index].metric) {
-              Text(strings.tokenBudget).tag(UsageBudgetMetric.tokens)
-              Text(strings.costBudget).tag(UsageBudgetMetric.estimatedCost)
-            }
-            Picker(strings.budgetAlertMode, selection: $dependencies.settings.usageBudgets[index].alertMode) {
-              Text(strings.actualBudgetAlert).tag(UsageBudgetAlertMode.actual)
-              Text(strings.forecastBudgetAlert).tag(UsageBudgetAlertMode.forecast)
-              Text(strings.eitherBudgetAlert).tag(UsageBudgetAlertMode.either)
-            }
-            HStack {
-              ForEach([50, 80, 100], id: \.self) { threshold in
-                Toggle(
-                  "\(threshold)%",
-                  isOn: budgetThresholdBinding(index: index, threshold: threshold))
-              }
-            }
-          }
-          .padding(12)
-          .glassSurface(.panel)
-          .disabled(!dependencies.settings.budgetAlertsEnabled)
-        }
-        Button {
-          dependencies.settings.usageBudgets.append(UsageBudget())
-        } label: {
-          Label(strings.addBudget, systemImage: "plus")
-        }
+
+      DisclosureGroup(isExpanded: $usageBudgetsExpanded) {
+        usageBudgetsContent
+      } label: {
+        Text(strings.usageBudgets)
       }
-      Section(strings.collectors) {
+
+      DisclosureGroup(isExpanded: $collectorsExpanded) {
         ForEach(CollectorIdentifier.allCases, id: \.self) { collector in
           Toggle(
             collector.displayName,
@@ -194,14 +91,19 @@ struct SettingsView: View {
               }
             ))
         }
+      } label: {
+        Text(strings.collectors)
       }
-      Section(strings.data) {
+
+      DisclosureGroup(isExpanded: $dataExpanded) {
         Button(strings.deleteAllLocalUsageData, role: .destructive) {
           dependencies.deleteAllData()
         }
         Text(strings.dataStoredUnder)
           .font(.caption)
           .foregroundStyle(.secondary)
+      } label: {
+        Text(strings.data)
       }
     }
     .scrollContentBackground(.hidden)
@@ -212,6 +114,260 @@ struct SettingsView: View {
       dependencies.selectedPeriod = period
     }
     .onChange(of: dependencies.settings) { _, _ in dependencies.saveSettings() }
+  }
+
+  private var launchAtLoginToggle: some View {
+    Toggle(
+      strings.launchAtLogin,
+      isOn: Binding(
+        get: { dependencies.settings.launchAtLogin },
+        set: { enabled in
+          do {
+            try LaunchAtLoginController.setEnabled(enabled)
+            dependencies.settings.launchAtLogin = enabled
+          } catch {
+            dependencies.diagnosticsText = Redactor().redact(error.localizedDescription)
+            dependencies.settings.launchAtLogin = LaunchAtLoginController.isEnabled
+          }
+          dependencies.saveSettings()
+        }
+      )
+    )
+  }
+
+  private var costProfilesExpansion: Binding<Bool> {
+    Binding(
+      get: { profileSearch.isEmpty ? costProfilesExpanded : true },
+      set: { costProfilesExpanded = $0 }
+    )
+  }
+
+  private var costProfilesContent: some View {
+    Group {
+      HStack {
+        Text(strings.costProfileCount(dependencies.settings.modelCostProfiles.count))
+          .font(.caption)
+          .foregroundStyle(.secondary)
+        Spacer(minLength: 8)
+        Button {
+          Task { await dependencies.refreshModelPrices() }
+        } label: {
+          Label(
+            dependencies.isRefreshingModelPrices
+              ? strings.refreshingPrices : strings.refreshPrices,
+            systemImage: dependencies.isRefreshingModelPrices
+              ? "arrow.triangle.2.circlepath" : "arrow.clockwise")
+        }
+        .disabled(dependencies.isRefreshingModelPrices)
+        Button {
+          dependencies.settings.modelCostProfiles.append(
+            ModelCostProfile(modelPattern: "gpt", inputCostPerMillion: 0, outputCostPerMillion: 0)
+          )
+          expandedProfileFamilies.insert("gpt")
+        } label: {
+          Label(strings.addCostProfile, systemImage: "plus")
+        }
+      }
+      Text(strings.pricePresetNote)
+        .font(.caption)
+        .foregroundStyle(.secondary)
+      TextField(strings.searchCostProfiles, text: $profileSearch)
+        .textFieldStyle(.roundedBorder)
+
+      ForEach(profileFamilies, id: \.self) { family in
+        DisclosureGroup(isExpanded: familyExpansion(for: family)) {
+          ForEach(profileIndices(for: family), id: \.self) { index in
+            costProfileRow(at: index)
+          }
+        } label: {
+          HStack {
+            Text(strings.profileFamily(family))
+            Spacer()
+            Text(profileIndices(for: family).count.formatted())
+              .foregroundStyle(.secondary)
+          }
+        }
+      }
+    }
+  }
+
+  private var matchingProfileIndices: [Int] {
+    let matches = dependencies.settings.modelCostProfiles.indices.filter { index in
+      profileSearch.isEmpty
+        || dependencies.settings.modelCostProfiles[index].modelPattern.localizedCaseInsensitiveContains(
+          profileSearch)
+    }
+    return matches
+  }
+
+  private var profileFamilies: [String] {
+    let order = ["gpt", "claude", "gemini", "other"]
+    let families = Set(matchingProfileIndices.map { profileFamily(for: $0) })
+    return families.sorted {
+      (order.firstIndex(of: $0) ?? order.count) < (order.firstIndex(of: $1) ?? order.count)
+    }
+  }
+
+  private func profileIndices(for family: String) -> [Int] {
+    matchingProfileIndices.filter { profileFamily(for: $0) == family }
+  }
+
+  private func profileFamily(for index: Int) -> String {
+    let pattern = dependencies.settings.modelCostProfiles[index].modelPattern.lowercased()
+    let prefix = pattern.split(whereSeparator: { $0 == "-" || $0 == "/" || $0 == "." }).first ?? ""
+    if prefix.hasPrefix("gpt") { return "gpt" }
+    if prefix.hasPrefix("claude") { return "claude" }
+    if prefix.hasPrefix("gemini") { return "gemini" }
+    return "other"
+  }
+
+  private func familyExpansion(for key: String) -> Binding<Bool> {
+    Binding(
+      get: { !profileSearch.isEmpty || expandedProfileFamilies.contains(key) },
+      set: { expanded in
+        if expanded {
+          expandedProfileFamilies.insert(key)
+        } else {
+          expandedProfileFamilies.remove(key)
+        }
+      }
+    )
+  }
+
+  private func costProfileRow(at index: Int) -> some View {
+    let profile = dependencies.settings.modelCostProfiles[index]
+    return DisclosureGroup {
+      VStack(alignment: .leading, spacing: 8) {
+        TextField(strings.modelPattern, text: pricePatternBinding(at: index))
+          .textFieldStyle(.roundedBorder)
+        priceField(strings.inputCost, value: priceBinding(at: index, keyPath: \.inputCostPerMillion))
+        priceField(strings.outputCost, value: priceBinding(at: index, keyPath: \.outputCostPerMillion))
+        priceField(strings.cachedCost, value: priceBinding(at: index, keyPath: \.cachedInputCostPerMillion))
+        priceField(strings.cacheWriteCost, value: cacheCreationBinding(at: index))
+        HStack {
+          if let source = profile.sourceURL,
+            let url = URL(string: source),
+            let date = profile.checkedOn
+          {
+            let label = profile.hasUserOverride
+              ? strings.overriddenPriceSourceLabel(date) : strings.priceSourceLabel(date)
+            Link(label, destination: url)
+              .font(.caption)
+          }
+          Spacer()
+          Button(role: .destructive) {
+            dependencies.settings.modelCostProfiles.remove(at: index)
+          } label: {
+            Image(systemName: "trash")
+          }
+          .buttonStyle(.borderless)
+          .accessibilityLabel(strings.deleteCostProfile)
+        }
+      }
+      .padding(12)
+      .glassSurface(.panel)
+    } label: {
+      HStack {
+        Text(profile.modelPattern)
+        Spacer(minLength: 8)
+        Text(strings.costProfilePriceSummary(
+          profile.inputCostPerMillion.formatted(.currency(code: profile.currencyCode).precision(.fractionLength(0...4))),
+          profile.outputCostPerMillion.formatted(.currency(code: profile.currencyCode).precision(.fractionLength(0...4)))
+        ))
+        .font(.caption)
+        .foregroundStyle(.secondary)
+      }
+    }
+  }
+
+  private var usageBudgetsContent: some View {
+    Group {
+      Toggle(strings.budgetAlerts, isOn: $dependencies.settings.budgetAlertsEnabled)
+      Text(strings.budgetAlertHelp)
+        .font(.caption)
+        .foregroundStyle(.secondary)
+      ForEach(dependencies.settings.usageBudgets.indices, id: \.self) { index in
+        usageBudgetRow(at: index)
+      }
+      Button {
+        dependencies.settings.usageBudgets.append(UsageBudget())
+      } label: {
+        Label(strings.addBudget, systemImage: "plus")
+      }
+    }
+  }
+
+  private func usageBudgetRow(at index: Int) -> some View {
+    DisclosureGroup {
+      VStack(alignment: .leading, spacing: 8) {
+        TextField(strings.budgetName, text: $dependencies.settings.usageBudgets[index].name)
+        TextField(
+          strings.budgetLimit,
+          value: $dependencies.settings.usageBudgets[index].limit,
+          format: .number.precision(.fractionLength(0...2)))
+        Picker(strings.budgetPeriod, selection: $dependencies.settings.usageBudgets[index].period) {
+          Text(strings.dailyBudget).tag(UsageBudgetPeriod.day)
+          Text(strings.weeklyBudget).tag(UsageBudgetPeriod.week)
+          Text(strings.monthlyBudget).tag(UsageBudgetPeriod.month)
+        }
+        Picker(strings.budgetMetric, selection: $dependencies.settings.usageBudgets[index].metric) {
+          Text(strings.tokenBudget).tag(UsageBudgetMetric.tokens)
+          Text(strings.costBudget).tag(UsageBudgetMetric.estimatedCost)
+        }
+        Picker(strings.budgetAlertMode, selection: $dependencies.settings.usageBudgets[index].alertMode) {
+          Text(strings.actualBudgetAlert).tag(UsageBudgetAlertMode.actual)
+          Text(strings.forecastBudgetAlert).tag(UsageBudgetAlertMode.forecast)
+          Text(strings.eitherBudgetAlert).tag(UsageBudgetAlertMode.either)
+        }
+        HStack {
+          ForEach([50, 80, 100], id: \.self) { threshold in
+            Toggle(
+              "\(threshold)%",
+              isOn: budgetThresholdBinding(index: index, threshold: threshold))
+          }
+          Spacer()
+          Button(role: .destructive) {
+            dependencies.settings.usageBudgets.remove(at: index)
+          } label: {
+            Image(systemName: "trash")
+          }
+          .buttonStyle(.borderless)
+          .accessibilityLabel(strings.deleteBudget)
+        }
+      }
+      .padding(12)
+      .glassSurface(.panel)
+    } label: {
+      HStack(spacing: 8) {
+        Text(dependencies.settings.usageBudgets[index].name.isEmpty
+          ? strings.budgetName : dependencies.settings.usageBudgets[index].name)
+        Spacer(minLength: 8)
+        Text(budgetSummary(at: index))
+          .font(.caption)
+          .foregroundStyle(.secondary)
+        Toggle(
+          strings.budgetEnabled(
+            name: dependencies.settings.usageBudgets[index].name.isEmpty
+              ? strings.budgetName : dependencies.settings.usageBudgets[index].name),
+          isOn: $dependencies.settings.usageBudgets[index].isEnabled
+        )
+        .labelsHidden()
+      }
+    }
+    .disabled(!dependencies.settings.budgetAlertsEnabled)
+  }
+
+  private func budgetSummary(at index: Int) -> String {
+    let budget = dependencies.settings.usageBudgets[index]
+    let amount = budget.limit.formatted(.number.precision(.fractionLength(0...2)))
+    let period: String
+    switch budget.period {
+    case .day: period = strings.dailyBudget
+    case .week: period = strings.weeklyBudget
+    case .month: period = strings.monthlyBudget
+    }
+    let unit = budget.metric == .tokens ? strings.tokenBudget : strings.costBudget
+    return strings.budgetSummary(amount: amount, unit: unit, period: period)
   }
 
   private func priceField(_ label: String, value: Binding<Double>) -> some View {
