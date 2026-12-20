@@ -25,7 +25,7 @@ Testing:
 
 - Add parser fixtures and automated tests for every supported collector.
 - Run `swift build` and `swift test` before reporting success.
-- Run `./scripts/package-release.sh 0.1.0` for release artifact validation.
+- Run `./scripts/package-release.sh <version>` for release artifact validation.
 
 Dependencies:
 
@@ -52,15 +52,8 @@ Output:
 
 ## CI/CD pipeline
 
-Stand: 2026-11-15
-
-Kept workflows:
-
-- `ci.yml` (CI): runs the Swift unit tests (`swift test` on macOS 15) on pull requests and on pushes to `main`, only when sources, tests, `Package.swift`, `scripts/` or workflows change. The separate `swift build` step was removed because `swift test` compiles the project anyway.
-- `release.yml` (Release): manual `workflow_dispatch` release with version validation, tag, Developer ID signing, notarization, packaging and Homebrew cask update.
-
-Removed workflows:
-
-- `dependabot-auto-merge.yml`: removed to cut pipeline runs. It waited for all PR checks and then enabled auto-merge for Dependabot PRs. Dependabot PRs are now reviewed and merged manually. `.github/dependabot.yml` (configuration) stays.
+- `ci.yml`: runs `swift test` on macOS 15 for pull requests and pushes to `main`, only when sources, tests, `Package.swift`, `scripts/` or workflows change. `swift test` also compiles the project, so there is no separate build step.
+- `release.yml`: manual `workflow_dispatch` release with version validation, tag, Developer ID signing, notarization, packaging and Homebrew cask update.
+- `dependabot-auto-merge.yml`: enables auto-merge for Dependabot PRs after checks pass. Configuration lives in `.github/dependabot.yml`.
 
 Rule: run all pipeline steps locally before every PR. For this repo that means `swift test` (the same command as `ci.yml`); for changes to `release.yml`, also validate the YAML syntax without triggering a real release.
