@@ -1,316 +1,116 @@
 # TokenGlance
 
-Private AI usage monitoring for the macOS menu bar.
+[![CI](https://github.com/marcel-breuer/tokenglance/actions/workflows/ci.yml/badge.svg)](https://github.com/marcel-breuer/tokenglance/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/marcel-breuer/tokenglance)](https://github.com/marcel-breuer/tokenglance/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-TokenGlance is a native, local-first macOS app for understanding how intensely
-your AI tools are working. It imports verified local or user-provided token metadata,
-keeps everything on your machine, and turns raw usage into a compact activity
-monitor: menu-bar totals, sparkline, burn rate, Token Weather, model efficiency,
-weekly reports, and collector health.
+A native macOS menu bar app that shows how many tokens your AI coding tools use. It reads token counts from Codex CLI, Claude Code, and Gemini CLI, and imports usage exports from other services.
 
-TokenGlance does not read prompts, responses, source code, shell history,
-browser data, credentials, cookies, or private provider APIs.
+All data stays on your Mac. TokenGlance stores token metadata only, never prompts, responses, or source code.
 
-## Screenshots
+![TokenGlance dashboard with token usage, estimated cost, a usage chart, and model efficiency](docs/assets/token-glance-light.png)
 
-These product previews are rendered from deterministic synthetic usage data only.
+<details>
+<summary>Dark mode and menu bar</summary>
 
-### Light dashboard
+![TokenGlance dashboard in dark mode](docs/assets/token-glance-dark.png)
 
-![TokenGlance dashboard in light mode with synthetic token usage, estimated cost, usage chart, and model efficiency](docs/assets/token-glance-light.png)
+![TokenGlance menu bar item with today's estimated cost and the usage popover](docs/assets/token-glance-menu-bar.png)
 
-### Dark dashboard
+</details>
 
-![TokenGlance dashboard in dark mode with synthetic token usage, estimated cost, usage chart, and model efficiency](docs/assets/token-glance-dark.png)
+The screenshots use synthetic data.
 
-### Menu bar
+## Features
 
-![TokenGlance menu bar showing today's synthetic estimated cost and the usage popover](docs/assets/token-glance-menu-bar.png)
+- Today's tokens and a small activity chart in the menu bar
+- Dashboard for today, the last 24 hours, 7 days, and 30 days
+- Breakdown by input, output, cache, and reasoning tokens, by model, and by project
+- Local cost estimates based on public API prices or your own
+- Daily, weekly, and monthly budgets with notifications
+- Detection of unusual usage spikes
+- Weekly Markdown reports, and CSV and JSON export
 
-## Highlights
-
-- Native macOS menu-bar monitor with live refresh and automatic relaunch after
-  app updates.
-- Always-on menu-bar Usage Strip with a compact sparkline, weather color, and
-  today's token total visible without opening the dashboard.
-- Local anomaly detection that highlights unusual hourly or daily token spikes
-  against recent usage history.
-- Daily, weekly, or monthly token and estimated-cost budgets with pace-aware
-  macOS notifications.
-- Tooltip details for peak hour, top model, cache share, burn rate, and
-  projected daily usage.
-- Token Weather for current usage intensity: calm, active, or stormy.
-- Dashboard for today, last 24 hours, last 7 days, and last 30 days.
-- Breakdown by input, output, cache, and reasoning tokens where available.
-- Model Efficiency view with average tokens per event, cache share, reasoning
-  share, and optional local cost estimates from editable profiles or bundled,
-  source-linked API price presets.
-- Project Usage view grouped by locally hashed project metadata, with event
-  counts, latest activity, and optional local cost estimates.
-- Local cost profiles for private, user-defined model price estimates.
-- Weekly Markdown report archive under local Application Support storage.
-- Schema Drift Radar to flag local metadata that exists but no longer matches a
-  supported parser shape.
-- Collector diagnostics for supported local tools.
-- Manual CSV/JSON metadata import for ChatGPT, Claude, Gemini, and provider API
-  usage exports.
-- CSV and JSON export of normalized usage metadata.
-- Local-only storage with no account, backend, analytics, or telemetry.
-
-The current feature set is described in more detail in
-[`docs/features.md`](docs/features.md), including the privacy model for
-project-level aggregation and the workflow for importing external metadata.
-The data flow, schema recovery policy, and reproducible storage/performance
-baseline are documented in
-[`docs/performance-baseline.md`](docs/performance-baseline.md).
-
-## Requirements
-
-- macOS 14 Sonoma or newer
-- Apple Silicon
-- Supported local tool metadata; TokenGlance never estimates from prompt text
+The [feature guide](docs/features.md) explains each view. Cost figures are estimates, not invoice or subscription charges.
 
 ## Installation
 
-Install from the public Homebrew tap:
+You need macOS 14 Sonoma or newer and a Mac with Apple silicon.
 
 ```bash
 brew install --cask marcel-breuer/tap/tokenglance
 ```
 
-Or tap once, then install by cask name:
+To update, run `brew update && brew upgrade --cask tokenglance`. A running app relaunches itself after the update.
 
-```bash
-brew tap marcel-breuer/tap
-brew install --cask tokenglance
-```
+You can also download the ZIP from the [releases page](https://github.com/marcel-breuer/tokenglance/releases), verify its SHA-256 checksum, and move `TokenGlance.app` to `/Applications`.
 
-After tapping, TokenGlance is discoverable through Homebrew search:
+<details>
+<summary>macOS blocks the first launch</summary>
 
-```bash
-brew search tokenglance
-```
-
-Upgrade an existing Homebrew installation:
-
-```bash
-brew update
-brew upgrade --cask tokenglance
-```
-
-If TokenGlance is running during an app-bundle update, the app detects the
-installed bundle version change and relaunches itself automatically.
-
-Some releases may be ad-hoc signed rather than Developer ID signed and notarized.
-Homebrew 6 no longer accepts the old `--no-quarantine` install option. If macOS
-blocks the first launch, approve TokenGlance in System Settings > Privacy &
-Security or remove the quarantine attribute for this app only:
+Some releases are not notarized by Apple. After verifying the checksum, allow the app under **System Settings > Privacy & Security**, or remove the quarantine attribute for this app only:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/TokenGlance.app
 ```
 
-Do not globally disable Gatekeeper. Verify the published SHA-256 checksum before
-installing.
+Do not disable Gatekeeper globally.
 
-## Supported Tools
+</details>
 
-| Tool | Detection | Historical import | Live updates | Token categories | Accuracy | Setup required |
-| ---- | --------- | ----------------- | ------------ | ---------------- | -------- | -------------- |
-| Codex CLI | Yes | Yes, from verified local JSONL token metadata | Reconciliation | input, output, cached input, reasoning, total when present | Exact | No |
-| Claude Code | Yes | No by default | Telemetry parser available | input, output, cache read, cache creation | Exact when telemetry is configured | Yes |
-| Gemini CLI | Yes | No by default | Local OpenTelemetry metrics receiver | input, output, cached input, reasoning where emitted | Exact for allowlisted token metrics | Yes |
-| Antigravity | Yes, via `agy --version` | Not yet | Not yet | Not yet verified | Unavailable until a documented local token metadata source is verified | Yes |
-| Manual import | User-selected CSV/JSON file | Yes | On demand | input, output, cached input, cache creation, reasoning, other, total | Exact for user-provided metadata | No |
+## Supported tools
 
-Codex usage is imported from local token-count metadata in:
+| Tool | How usage is collected | Setup |
+| --- | --- | --- |
+| Codex CLI | Local session metadata in `~/.codex`, including past sessions | None |
+| Claude Code | Local telemetry receiver, new sessions only | Automatic; restart Claude Code once |
+| Gemini CLI | Local telemetry receiver, new sessions only | [Manual](docs/collectors.md#gemini-cli-setup) |
+| Antigravity | Detected, but token usage is not available yet | None |
+| Other services | [CSV or JSON import](#import-usage-from-other-services) | Select a file |
 
-```text
-~/.codex/sessions/
-~/.codex/archived_sessions/
-```
+> [!NOTE]
+> If Claude Code has no OpenTelemetry settings, TokenGlance adds four telemetry variables to the `env` block in `~/.claude/settings.json`. Existing telemetry settings are not changed. See the [collector guide](docs/collectors.md#claude-code-setup).
 
-Gemini CLI collection uses its documented OpenTelemetry metrics and a local
-loopback receiver. Setup must disable prompt logging and traces. The receiver
-keeps only token counts, model, category, and timestamp before writing to disk;
-it drops all other telemetry attributes. Antigravity is detected safely, but
-TokenGlance does not read Antigravity conversations, logs, browser-style storage,
-or credentials until a documented local token metadata source is verified.
+Telemetry is received only while TokenGlance is running.
 
-Manual import is the supported path for broader AI usage today. TokenGlance can
-ingest metadata rows for ChatGPT, Claude, Gemini, OpenAI API, Anthropic API, and
-Google AI API without reading browser profiles, app databases, provider accounts,
-cookies, or private APIs.
+### Import usage from other services
 
-### Manual Usage Import
-
-Use the import button in the dashboard to select a UTF-8 CSV or JSON file with
-usage metadata. CSV headers can include:
+Use the import button in the dashboard to load usage from ChatGPT, Claude, Gemini, or the OpenAI, Anthropic, and Google AI APIs. The file must be UTF-8 CSV or JSON:
 
 ```csv
 timestamp,tool,provider,model,input_tokens,output_tokens,cached_input_tokens,cache_creation_tokens,reasoning_tokens,other_tokens,total_tokens
 2026-06-29T08:00:00Z,ChatGPT,openai,gpt-4o,120,40,10,0,0,0,170
-2026-06-29T09:00:00Z,Claude,anthropic,claude-3.7-sonnet,90,55,0,0,12,0,157
-2026-06-29T10:00:00Z,Gemini,google,gemini-2.5-pro,80,60,5,0,20,0,165
 ```
 
-JSON can be either an array of event objects or an object with an `events` array.
-Only metadata fields are normalized. Raw fields such as prompts, responses,
-messages, content, or source text are ignored and are never written to
-TokenGlance's database.
-
-Project metadata can be supplied through `project`, `project_id`, `workspace`,
-`cwd`, or `working_directory` fields. TokenGlance hashes these values locally;
-the readable project name or path is never stored.
+JSON files can contain an array of events or an object with an `events` array. To group usage by project, add a `project`, `project_id`, `workspace`, `cwd`, or `working_directory` field.
 
 ## Privacy
 
-All processing is local. TokenGlance does not upload usage data and does not
-read credentials, browser data, shell history, clipboard contents, prompts,
-responses, source code, cookies, or private provider APIs. Raw content
-encountered near metadata is discarded and never persisted.
+- There is no account, backend, analytics, or telemetry upload.
+- TokenGlance does not access credentials, browser data, shell history, the clipboard, or private provider APIs.
+- Text found next to token metadata is discarded and never stored.
+- Project names and paths are stored only as salted hashes.
+- Data is stored in `~/Library/Application Support/TokenGlance/`. Deleting it in the app does not change files that belong to other tools.
 
-Data is stored under:
-
-```text
-~/Library/Application Support/TokenGlance/
-```
-
-Deleting local usage data removes TokenGlance's database records and collector
-cursors; it never modifies source files belonging to external tools.
-
-Weekly reports and settings, including local cost profiles, are stored only in
-TokenGlance's Application Support directory.
-
-## Local Analytics
-
-TokenGlance is built around metadata-only insight:
-
-- **Burn Rate**: current last-hour token velocity.
-- **Token Weather**: a compact state for local AI activity intensity.
-- **Model Efficiency**: model-level token totals, average event size, cache
-  share, reasoning share, and optional cost estimates.
-- **Project Usage**: usage grouped by locally hashed project metadata, with
-  stable privacy-safe labels and optional cost totals.
-- **Anomaly Detection**: unusual hourly or daily token spikes compared with
-  recent local usage buckets, without reading prompts or responses.
-- **Cost Profiles**: local user-defined model pricing; no billing API or cloud
-  account required. Optional bundled API price presets include source links and
-  a checked date; estimates are not actual subscription or invoice charges.
-- **Budgets**: local token or estimated-cost limits for daily, weekly, and
-  monthly periods, with threshold and pace-based macOS notifications.
-- **Weekly Reports**: Markdown reports with trends, peak hour, top models, cache
-  share, and token mix, archived locally.
-- **Schema Drift Radar**: diagnostics for local metadata records that are present
-  but no longer match a supported parser.
-- **Manual AI Import**: bring your own ChatGPT, Claude, Gemini, or provider API
-  token exports into the same local analytics surface.
-
-### Project Usage
-
-Open the Project Usage section in the dashboard to compare token activity by
-project, workspace, or working directory. The view follows the selected period,
-tool, and model filters and shows event count, latest activity, token mix, and
-optional local cost estimates for each group.
-
-Project grouping is privacy-safe by design: TokenGlance hashes supported project
-metadata locally with a per-installation salt. It never stores or displays the
-original path, workspace name, repository name, or project identifier.
-
-## Manual Installation
-
-1. Download `TokenGlance-<version>-arm64.zip` from the official GitHub release.
-2. Verify the published SHA-256 checksum.
-3. Extract `TokenGlance.app`.
-4. Move it to `/Applications`.
-5. Open it and approve the launch in macOS Privacy & Security if Gatekeeper
-   blocks the first launch.
+See [PRIVACY.md](PRIVACY.md) and the [threat model](docs/threat-model.md).
 
 ## Development
+
+You need Xcode with the macOS SDK.
 
 ```bash
 swift build
 swift test
-./scripts/package-release.sh 0.1.1
+./scripts/package-release.sh 0.1.0
+swift scripts/render-readme-screenshots.swift   # update the README screenshots
 ```
 
-Regenerate README screenshots:
+Technical details are in the docs on [collectors](docs/collectors.md), the [data model](docs/data-model.md), [performance](docs/performance-baseline.md), and [releases](docs/releasing.md).
 
-```bash
-swift scripts/render-readme-screenshots.swift
-```
+## Contributing
 
-Docker is preferred when available, but this repository is a native macOS app and
-requires the local macOS SDK/Xcode toolchain for build, test, and packaging.
-
-## Release
-
-The release script builds an optimized ARM64 app, signs it, verifies the app
-bundle, creates a ZIP, and writes a SHA-256 checksum:
-
-```bash
-./scripts/package-release.sh 0.1.1
-```
-
-Artifacts:
-
-- `dist/TokenGlance.app`
-- `dist/TokenGlance-0.1.1-arm64.zip`
-- `dist/TokenGlance-0.1.1-arm64.zip.sha256`
-
-The GitHub release workflow automatically publishes a patch release when app
-sources or release packaging change on `main`. It increments the latest `vX.Y.Z`
-tag, builds and publishes the release, then updates the Homebrew cask. It can
-also be started manually from the Actions tab with an explicit semantic version.
-Configure `HOMEBREW_TAP_TOKEN` as a repository secret with write access to the
-tap repository. The workflow defaults to
-`marcel-breuer/homebrew-tap`; set the repository variable
-`HOMEBREW_TAP_REPOSITORY` to override it.
-
-The tap's `Casks/tokenglance.rb` is the authoritative cask definition. Releases
-update only its version and SHA-256, preserving tap-side cask metadata. The
-repository copy is not used to publish the tap cask.
-
-Developer ID signing and notarization are optional for local development but
-required before submitting TokenGlance to the official Homebrew Cask tap. To
-produce a Gatekeeper-accepted release in CI, configure these repository secrets:
-
-- `DEVELOPER_ID_CERTIFICATE_BASE64`: base64-encoded `.p12` Developer ID
-  Application certificate.
-- `DEVELOPER_ID_CERTIFICATE_PASSWORD`: password for the `.p12` certificate.
-- `DEVELOPER_ID_APPLICATION`: exact codesign identity, for example
-  `Developer ID Application: Example Name (TEAMID)`.
-- `KEYCHAIN_PASSWORD`: temporary CI keychain password.
-- `APPLE_ID`: Apple ID used for notarization.
-- `APPLE_TEAM_ID`: Apple Developer Team ID.
-- `APPLE_APP_SPECIFIC_PASSWORD`: app-specific password for notarization.
-
-With those secrets present, `./scripts/package-release.sh` signs with the
-Developer ID identity, submits the ZIP to Apple notarization, staples the app,
-verifies it with Gatekeeper, and regenerates the final ZIP/checksum.
-
-## Official Homebrew Listing
-
-TokenGlance is not listed on brew.sh/formulae.brew.sh yet because those pages
-index the official Homebrew taps. To appear there, TokenGlance must be accepted
-into `Homebrew/homebrew-cask`.
-
-Before submitting, the app should launch with Gatekeeper enabled on supported
-macOS versions, meet Homebrew's notability expectations for new, self-submitted
-casks, and pass Homebrew Cask audit. Until then, the public tap remains the
-supported distribution channel for external users.
-
-## Roadmap
-
-- User-approved Claude Code telemetry setup helper.
-- User-approved Antigravity token metadata setup when a documented local source
-  is verified.
-- Import templates for popular provider billing and usage exports.
-- More local report export formats.
-- Optional budget thresholds and local notifications.
-- Additional collectors only after documented local metadata sources are
-  verified.
+Ideas for further work include more export formats, import templates for provider exports, and collectors for other tools. New collectors need a documented local data source. Read [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request.
 
 ## License
 
-MIT
+[MIT](LICENSE)
